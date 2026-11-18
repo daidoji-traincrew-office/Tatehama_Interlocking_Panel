@@ -20,10 +20,16 @@ dotnet run -- "C:\任意の場所\信号盤.svg"
 
 ## 通信とローカル設定
 
-「通信受信検証」から接続先を入力し、ブラウザー認証後に受信する。
-接続先はユーザーのLocalApplicationData配下だけに保存する。接続先をソース・サンプル・コミットへ記載しない。
-認証DBも同じユーザー領域に作成する。
-Gitではローカル設定JSON、認証DB、ログ、ビルド出力を除外する。
+接続先はATSと同じ静的クラス `ServerAddress` で定義する。
+ATSの `ServerAddress.cs` をプロジェクト直下へ配置し、名前空間だけ `Tatehama_Interlocking_Panel` に変更する。
+`SignalAddress` / `Version` / `IsDebug` の公開APIを共用する。
+実ファイル `ServerAddress.cs` はGit除外対象。接続先とVersionの実値はサンプル・コミットへ記載しない。
+未配置の場合は、接続先とVersionが空の `ServerAddress.example.cs` でビルドする。
+実ファイルを配置した場合はexampleをコンパイル対象から除外する。
+
+「通信受信検証」に `ServerAddress.SignalAddress` を読み取り専用で表示し、ブラウザー認証後に受信する。
+認証DBはユーザーのLocalApplicationData配下に作成する。
+Gitでは実接続先ファイル、ローカル設定JSON、認証DB、ログ、ビルド出力を除外する。
 
 - `AuthenticationSession` が認可コード・更新トークンと独立した認証ホストを管理する。
 - `ReceiveClient` がハブ接続、受信ハンドラー、500ms間隔の再接続、キャンセルと終了待機を管理する。

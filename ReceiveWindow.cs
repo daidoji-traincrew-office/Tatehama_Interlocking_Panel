@@ -13,7 +13,7 @@ namespace Tatehama_Interlocking_Panel;
 public sealed class ReceiveWindow : Window
 {
     private readonly ReceiveClient _client = new();
-    private readonly TextBox _server = new() { MinWidth = 400, Margin = new Thickness(4) };
+    private readonly TextBox _server = new() { IsReadOnly = true, MinWidth = 400, Margin = new Thickness(4) };
     private readonly TextBlock _status = new() { Text = "未接続", Margin = new Thickness(8) };
     private readonly Button _connect = new() { Content = "認証して接続", Margin = new Thickness(4) };
     private readonly Button _disconnect = new() { Content = "切断", Margin = new Thickness(4) };
@@ -23,7 +23,7 @@ public sealed class ReceiveWindow : Window
     private bool _closing;
     private bool _closed;
 
-    /// <summary>URL入力と接続操作、二種類のJSONビューを用意する。</summary>
+    /// <summary>設定済みURLの表示と接続操作、二種類のJSONビューを用意する。</summary>
     public ReceiveWindow()
     {
         Title = "通信受信検証";
@@ -46,7 +46,7 @@ public sealed class ReceiveWindow : Window
         tabs.Items.Add(new TabItem { Header = "ReceiveSignalData", Content = _signals });
         root.Children.Add(tabs);
         Content = root;
-        _server.Text = ConnectionSettings.Load();
+        _server.Text = ServerAddress.SignalAddress;
         _connect.Click += OnConnect;
         _disconnect.Click += OnDisconnect;
         _client.StatusChanged += OnStatusChanged;
@@ -70,28 +70,24 @@ public sealed class ReceiveWindow : Window
     /// <summary>指定URLで新しい認証と通信を始める。</summary>
     private async void OnConnect(object sender, RoutedEventArgs e)
     {
-        if (!Uri.TryCreate(_server.Text.Trim(), UriKind.Absolute, out var server))
+        if (!Uri.TryCreate(ServerAddress.SignalAddress, UriKind.Absolute, out var server))
         {
-            _status.Text = "有効なサーバーURLを入力してください";
+            _status.Text = "ServerAddress.csに接続先を設定してください";
             return;
         }
         _connect.IsEnabled = false;
-        _server.IsEnabled = false;
         try
         {
             await _client.ConnectAsync(server);
-            if (!ConnectionSettings.Save(server))
-                _status.Text = "接続先を保存できませんでした";
         }
         catch (ArgumentException exception)
         {
             _status.Text = exception.Message;
             _connect.IsEnabled = !_closing;
-            _server.IsEnabled = !_closing;
         }
     }
 
-    /// <summary>切断完了まで待ち、再接続入力を許可する。</summary>
+    /// <summary>切断完了まで待ち、再接続操作を許可する。</summary>
     private async void OnDisconnect(object sender, RoutedEventArgs e)
     {
         _connect.IsEnabled = false;
@@ -101,7 +97,6 @@ public sealed class ReceiveWindow : Window
         {
             _connect.IsEnabled = !_closing;
             _disconnect.IsEnabled = !_closing;
-            _server.IsEnabled = !_closing;
         }
     }
 
@@ -111,14 +106,13 @@ public sealed class ReceiveWindow : Window
         if (!_closing) Dispatcher.BeginInvoke(() => _status.Text = status);
     }
 
-    /// <summary>認証や接続中の二重起動とURL変更を防ぐ。</summary>
+    /// <summary>認証や接続中の二重起動を防ぐ。</summary>
     private void OnRunningChanged(bool running)
     {
         if (_closing) return;
         Dispatcher.BeginInvoke(() =>
         {
             _connect.IsEnabled = !running;
-            _server.IsEnabled = !running;
         });
     }
 
