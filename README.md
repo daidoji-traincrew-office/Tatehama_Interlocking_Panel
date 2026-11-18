@@ -1,0 +1,65 @@
+# Tatehama_Interlocking_Panel
+
+.NET 10 / WPFの独立した連動盤ソフト。
+SVG表示・部品操作、通信受信、音声再生をそれぞれ独立したクラスで管理する。
+
+## 起動
+
+.NET 10 SDKを使用する。Visual Studio開発ではVisual Studio 2026以降を使用する。
+
+```powershell
+dotnet build -c Release
+dotnet run
+# 任意のSVGを起動時に開く
+dotnet run -- "C:\任意の場所\信号盤.svg"
+```
+
+同梱サンプルを初期表示する。「SVGを開く」で切り替え、レイヤー選択後に各部品を手動操作する。
+音声欄でWAVの単発再生・ループ・全停止・音量を操作できる。
+
+## 通信とローカル設定
+
+「通信受信検証」から接続先を入力し、ブラウザー認証後に受信する。
+接続先はユーザーのLocalApplicationData配下だけに保存する。接続先をソース・サンプル・コミットへ記載しない。
+認証DBも同じユーザー領域に作成する。
+Gitではローカル設定JSON、認証DB、ログ、ビルド出力を除外する。
+
+- `AuthenticationSession` が認可コード・更新トークンと独立した認証ホストを管理する。
+- `ReceiveClient` がハブ接続、受信ハンドラー、500ms間隔の再接続、キャンセルと終了待機を管理する。
+- `ReceiveState` が受信JSONを画面から独立して保持する。
+- `ReceiveWindow` が接続・切断と現在の受信JSONを表示する。
+
+ハブの相対パスは `/hub/interlocking`。クエリの `access_token` とクライアントID `MultiATS_Client` を継承する。
+`ReceiveData` と `ReceiveSignalData` はそれぞれ単一引数で受信する。
+設備データはトップレベルの非nullプロパティで部分更新し、欠落・nullのプロパティは前の値を保持する。信号一覧は配列全体を置換する。接続先の変更時は受信状態を初期化し、同じ接続先への再接続では保持する。
+SVGの手動状態と通信データは独立している。
+
+## SVGクラス
+
+`SvgPanelLoader` がXMLの階層・レイヤー・ラベルとWPF描画参照を読み込む。
+`SvgPanelDocument` / `SvgPart` / `SvgLayerState` が各部品と初期状態、レイヤーごとの状態を保持する。
+`SvgDrawingView` と `SvgFilterDefinition` / `SvgFilterPixels` / `SvgFilterRenderer` が表示、影・ぼかしを処理する。
+再利用時は `SvgPanelDocument.Draw(DrawingContext, pixelsPerUnit)` で描画する。
+
+6種類の動作ラベル、複数部品、独立した回転中心、鍵の表示、ボタン80%、表示灯の色変更に対応する。
+親子両方の変形ラベルは外側を優先し、二重変形を抑止する。PNG等のimage要素は除外する。
+詳細とフィルターの制約は Samples/README.md を参照。
+
+## 音声
+
+`AudioPlayer` がWPF MediaPlayerで同時再生、ループ、個別停止、全停止、音量、資源解放を管理する。
+作成したUIスレッドから使用する。音声72ファイルは移植元とのハッシュ一致を確認済み。
+
+## 検証
+
+.NET 10への移行後、指定ひな形と同梱サンプルの38項目、回転中心・CSS表示の7項目、フィルター付き部品の7組の状態変更・復元を確認済み。
+レイヤー間の独立、50往復後の復元、再読込後の参照独立、実ひな形のPNG8点除外を含む。
+通信状態の18項目（部分更新・スナップショット独立・2000並行更新・入力拒否・切断と解放・状態初期化）も確認済み。
+実サーバー認証・受信、実画面でのクリック操作・ズーム・スクロール、実機での音声聴取は未確認。
+
+## 表示の制約
+
+影・ぼかしは対象部品だけを局所画像へ描画して合成する。部品参照と元のベクター描画を保持する。
+GaussianBlur / Offset / Flood / Composite / Mergeに対応する。
+未対応のフィルターはログへ記録して元の図形を表示する。
+複雑なフィルターや高倍率ではInkscapeと差が出る場合がある。フィルター画像は最大2048px辺・約200万画素に制限する。

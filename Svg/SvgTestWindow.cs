@@ -1,0 +1,199 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Microsoft.Win32;
+
+namespace Tatehama_Interlocking_Panel.Svg
+{
+    /// <summary>通信を起動せずSVGの読込と操作を確認する専用画面。</summary>
+    public sealed class SvgTestWindow : Window
+    {
+        private readonly SvgDrawingView image = new SvgDrawingView { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        private readonly ComboBox layers = new ComboBox { Margin = new Thickness(4) };
+        private readonly StackPanel controls = new StackPanel();
+        private readonly TextBlock information = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
+        private readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
+        private readonly TextBox messages = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 100 };
+        private readonly AudioPlayer audio = new AudioPlayer();
+        private readonly ComboBox sounds = new ComboBox { Width = 190, Margin = new Thickness(4) };
+        private SvgPanelDocument document;
+        private ReceiveWindow receiver;
+
+        /// <summary>任意の初期SVGパスを指定して検証画面を作る。</summary>
+        public SvgTestWindow(string initialPath = null)
+        {
+            Title = "SVG動作検証";
+            Width = 1200;
+            Height = 800;
+            var root = new DockPanel();
+            var toolbar = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(toolbar, Dock.Top);
+            var open = new Button { Content = "SVGを開く", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
+            open.Click += (_, _) => SelectFile();
+            toolbar.Children.Add(open);
+            var receive = new Button { Content = "通信受信検証", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
+            receive.Click += (_, _) =>
+            {
+                if (receiver == null)
+                {
+                    receiver = new ReceiveWindow();
+                    receiver.Closed += (_, _) => receiver = null;
+                    receiver.Show();
+                }
+                else receiver.Activate();
+            };
+            toolbar.Children.Add(receive);
+            toolbar.Children.Add(new TextBlock { Text = "ズーム", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8) });
+            var zoom = new Slider { Minimum = 0.1, Maximum = 5, Value = 1, Width = 220, TickFrequency = 0.1 };
+            zoom.ValueChanged += (_, _) => image.LayoutTransform = new ScaleTransform(zoom.Value, zoom.Value);
+            toolbar.Children.Add(zoom);
+            root.Children.Add(toolbar);
+            var audioToolbar = CreateAudioToolbar();
+            DockPanel.SetDock(audioToolbar, Dock.Top);
+            root.Children.Add(audioToolbar);
+            var sidebar = new DockPanel { Width = 340, Margin = new Thickness(5) };
+            DockPanel.SetDock(sidebar, Dock.Right);
+            var upper = new StackPanel();
+            DockPanel.SetDock(upper, Dock.Top);
+            upper.Children.Add(new TextBlock { Text = "操作レイヤー", Margin = new Thickness(4) });
+            upper.Children.Add(layers);
+            upper.Children.Add(information);
+            upper.Children.Add(controls);
+            upper.Children.Add(status);
+            sidebar.Children.Add(upper);
+            sidebar.Children.Add(messages);
+            root.Children.Add(sidebar);
+            root.Children.Add(new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Brushes.DimGray });
+            Content = root;
+            audio.PlaybackFailed += exception => MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            Closed += (_, _) => audio.Dispose();
+            layers.SelectionChanged += (_, _) => ShowLayer();
+            if (!string.IsNullOrWhiteSpace(initialPath)) Loaded += (_, _) => LoadFile(initialPath);
+        }
+
+        /// <summary>同梱音声の選択、再生、停止、音量操作を作成する。</summary>
+        private StackPanel CreateAudioToolbar()
+        {
+            var toolbar = new StackPanel { Orientation = Orientation.Horizontal };
+            toolbar.Children.Add(new TextBlock { Text = "音声", Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Center });
+            string soundDirectory = Path.Combine(AppContext.BaseDirectory, "Sound");
+            sounds.ItemsSource = Directory.Exists(soundDirectory)
+                ? Directory.GetFiles(soundDirectory, "*.wav").Select(Path.GetFileName).OrderBy(name => name, StringComparer.OrdinalIgnoreCase).ToArray()
+                : Array.Empty<string>();
+            if (sounds.Items.Count > 0) sounds.SelectedIndex = 0;
+            toolbar.Children.Add(sounds);
+            var play = new Button { Content = "再生", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
+            play.Click += (_, _) => PlaySound(false);
+            toolbar.Children.Add(play);
+            var loop = new Button { Content = "ループ", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
+            loop.Click += (_, _) => PlaySound(true);
+            toolbar.Children.Add(loop);
+            var stop = new Button { Content = "全停止", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
+            stop.Click += (_, _) => audio.StopAll();
+            toolbar.Children.Add(stop);
+            toolbar.Children.Add(new TextBlock { Text = "音量", Margin = new Thickness(8), VerticalAlignment = VerticalAlignment.Center });
+            var volume = new Slider { Minimum = 0, Maximum = 1, Value = audio.Volume, Width = 150, VerticalAlignment = VerticalAlignment.Center };
+            volume.ValueChanged += (_, _) => audio.Volume = volume.Value;
+            toolbar.Children.Add(volume);
+            return toolbar;
+        }
+
+        /// <summary>選択した音声を単発またはループで追加再生する。</summary>
+        private void PlaySound(bool loop)
+        {
+            if (!(sounds.SelectedItem is string fileName)) return;
+            try
+            {
+                audio.Play(Path.Combine(AppContext.BaseDirectory, "Sound", fileName), loop);
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>ファイル選択ダイアログを開く。</summary>
+        private void SelectFile()
+        {
+            var dialog = new OpenFileDialog { Filter = "SVGファイル (*.svg)|*.svg", CheckFileExists = true };
+            if (dialog.ShowDialog(this) == true) LoadFile(dialog.FileName);
+        }
+
+        /// <summary>新しいSVGを読み込み画面全体を更新する。</summary>
+        private void LoadFile(string path)
+        {
+            try
+            {
+                document = new SvgPanelLoader().Load(Path.GetFullPath(path));
+                image.SetDocument(document);
+                layers.ItemsSource = document.Layers;
+                layers.SelectedIndex = document.Layers.Count > 1 ? 1 : 0;
+                messages.Text = string.Join(Environment.NewLine, document.Messages);
+                Title = "SVG動作検証 - " + Path.GetFileName(path);
+            }
+            catch (Exception exception)
+            {
+                MessageBox.Show(this, exception.Message, "SVG読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>存在するラベルだけの操作UIを作成する。</summary>
+        private void ShowLayer()
+        {
+            controls.Children.Clear();
+            if (document == null || !(layers.SelectedItem is SvgPart layer)) return;
+            var operations = document.GetOperations(layer).ToList();
+            information.Text = $"レイヤー {layer.Label ?? layer.ElementName} / ID {layer.Id ?? "(未指定)"}\n" + string.Join(Environment.NewLine, operations.GroupBy(p => p.Label).Select(g => $"{g.Key} ×{g.Count()}\n  {string.Join(", ", g.Select(p => p.Id ?? "(ID未指定)" ))}"));
+            foreach (var label in new[] { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key" }.Where(label => operations.Any(p => p.Label == label)))
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
+                row.Children.Add(new TextBlock { Text = label, Width = 130, VerticalAlignment = VerticalAlignment.Center });
+                foreach (int angle in new[] { -35, 0, 35 })
+                {
+                    var button = new Button { Content = (angle == -35 ? "L" : angle == 0 ? "N" : "R") + " " + angle + "°", Margin = new Thickness(2), Padding = new Thickness(4) };
+                    button.Click += (_, _) => { document.SetAngle(layer, label, angle); UpdateState(layer); };
+                    row.Children.Add(button);
+                }
+                controls.Children.Add(row);
+            }
+            var state = document.GetState(layer);
+            if (operations.Any(p => p.Label == "KeyLever_Key")) AddToggle("キー表示", state.KeyVisible, value => document.SetKeyVisible(layer, value), layer);
+            if (operations.Any(p => p.Label == "Button")) AddToggle("ボタン押下", state.ButtonPressed, value => document.SetButtonPressed(layer, value), layer);
+            foreach (var label in new[] { "TrackLight", "OtherLight" }.Where(label => operations.Any(p => p.Label == label)))
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
+                row.Children.Add(new TextBlock { Text = label, Width = 130, VerticalAlignment = VerticalAlignment.Center });
+                var combo = new ComboBox { Width = 145, ItemsSource = label == "TrackLight" ? new[] { "初期色", "消灯", "鎖錠", "在線" } : new[] { "初期色", "消灯", "信号・定位", "反位", "故障" }, SelectedIndex = (label == "TrackLight" ? state.TrackLight : state.OtherLight) + 1 };
+                combo.SelectionChanged += (_, _) => { document.SetLight(layer, label, combo.SelectedIndex - 1); UpdateState(layer); };
+                row.Children.Add(combo);
+                controls.Children.Add(row);
+            }
+            UpdateState(layer);
+        }
+
+        /// <summary>チェック操作を追加する。</summary>
+        private void AddToggle(string label, bool initial, Action<bool> action, SvgPart layer)
+        {
+            var toggle = new CheckBox { Content = label, IsChecked = initial, Margin = new Thickness(4) };
+            toggle.Click += (_, _) => { action(toggle.IsChecked == true); UpdateState(layer); };
+            controls.Children.Add(toggle);
+        }
+
+        /// <summary>表示灯の状態名を取得する。</summary>
+        private static string LightName(int value, bool other)
+        {
+            if (value < 0) return "初期色";
+            return (other ? new[] { "消灯", "信号・定位", "反位", "故障" } : new[] { "消灯", "鎖錠", "在線" })[value];
+        }
+
+        /// <summary>現在の操作状態を表示する。</summary>
+        private void UpdateState(SvgPart layer)
+        {
+            var state = document.GetState(layer);
+            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\n入れ子の変形は外側優先。詳細はログ参照。";
+        }
+    }
+}

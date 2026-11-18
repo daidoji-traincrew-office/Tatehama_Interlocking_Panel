@@ -1,0 +1,14 @@
+.vs/
+**/bin/
+**/obj/
+*.user
+*.suo
+*.local.json
+appsettings*.json
+ServerAddress.cs
+*.sqlite3*
+*.db
+*.log
+
+**/connection.json
+**/authentication.sqlite3*
