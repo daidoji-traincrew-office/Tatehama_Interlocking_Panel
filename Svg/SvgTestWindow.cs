@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
 
@@ -19,6 +20,16 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly TextBox messages = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MinHeight = 100 };
         private readonly AudioPlayer audio = new AudioPlayer();
         private readonly ComboBox sounds = new ComboBox { Width = 190, Margin = new Thickness(4) };
+        private readonly Slider zoom = new Slider { Minimum = 0.1, Maximum = 5, Value = 1, Width = 220, TickFrequency = 0.1 };
+        private readonly ScrollViewer viewport = new ScrollViewer
+        {
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Background = new SolidColorBrush(Color.FromRgb(0x4B, 0x64, 0x64))
+        };
+        private bool isPanning;
+        private Point panStart;
+        private Point panOffset;
         private SvgPanelDocument document;
         private ReceiveWindow receiver;
 
@@ -47,7 +58,6 @@ namespace Tatehama_Interlocking_Panel.Svg
             };
             toolbar.Children.Add(receive);
             toolbar.Children.Add(new TextBlock { Text = "ズーム", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8) });
-            var zoom = new Slider { Minimum = 0.1, Maximum = 5, Value = 1, Width = 220, TickFrequency = 0.1 };
             zoom.ValueChanged += (_, _) => image.LayoutTransform = new ScaleTransform(zoom.Value, zoom.Value);
             toolbar.Children.Add(zoom);
             root.Children.Add(toolbar);
@@ -66,12 +76,75 @@ namespace Tatehama_Interlocking_Panel.Svg
             sidebar.Children.Add(upper);
             sidebar.Children.Add(messages);
             root.Children.Add(sidebar);
-            root.Children.Add(new ScrollViewer { Content = image, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Background = Brushes.DimGray });
+            viewport.Content = image;
+            viewport.PreviewMouseDown += StartPan;
+            viewport.PreviewMouseMove += MovePan;
+            viewport.PreviewMouseUp += FinishPan;
+            viewport.LostMouseCapture += (_, _) => EndPan();
+            viewport.PreviewMouseWheel += ZoomAtPointer;
+            Deactivated += (_, _) => EndPan();
+            root.Children.Add(viewport);
             Content = root;
             audio.PlaybackFailed += exception => MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
             Closed += (_, _) => audio.Dispose();
             layers.SelectionChanged += (_, _) => ShowLayer();
             if (!string.IsNullOrWhiteSpace(initialPath)) Loaded += (_, _) => LoadFile(initialPath);
+        }
+
+        /// <summary>中ボタンを押した位置とスクロール位置を保持してパンを開始する。</summary>
+        private void StartPan(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Middle || !viewport.CaptureMouse()) return;
+            panStart = e.GetPosition(viewport);
+            panOffset = new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
+            isPanning = true;
+            viewport.Cursor = Cursors.SizeAll;
+            e.Handled = true;
+        }
+
+        /// <summary>中ボタンドラッグの移動量に合わせて表示範囲を移動する。</summary>
+        private void MovePan(object sender, MouseEventArgs e)
+        {
+            if (!isPanning) return;
+            if (e.MiddleButton != MouseButtonState.Pressed)
+            {
+                EndPan();
+                return;
+            }
+            Vector movement = e.GetPosition(viewport) - panStart;
+            viewport.ScrollToHorizontalOffset(panOffset.X - movement.X);
+            viewport.ScrollToVerticalOffset(panOffset.Y - movement.Y);
+            e.Handled = true;
+        }
+
+        /// <summary>中ボタンを離したらパンを終了する。</summary>
+        private void FinishPan(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Middle || !isPanning) return;
+            EndPan();
+            e.Handled = true;
+        }
+
+        /// <summary>パン状態とマウスキャプチャを解除する。</summary>
+        private void EndPan()
+        {
+            isPanning = false;
+            viewport.Cursor = null;
+            if (viewport.IsMouseCaptured) viewport.ReleaseMouseCapture();
+        }
+
+        /// <summary>ホイール入力でポインター位置を基準に拡大縮小し、スライダーにも反映する。</summary>
+        private void ZoomAtPointer(object sender, MouseWheelEventArgs e)
+        {
+            e.Handled = true;
+            EndPan();
+            Point imagePoint = e.GetPosition(image);
+            Point pointer = e.GetPosition(viewport);
+            zoom.Value = Math.Clamp(zoom.Value * Math.Pow(1.1, e.Delta / 120.0), zoom.Minimum, zoom.Maximum);
+            viewport.UpdateLayout();
+            Point transformed = image.TranslatePoint(imagePoint, viewport);
+            viewport.ScrollToHorizontalOffset(viewport.HorizontalOffset + transformed.X - pointer.X);
+            viewport.ScrollToVerticalOffset(viewport.VerticalOffset + transformed.Y - pointer.Y);
         }
 
         /// <summary>同梱音声の選択、再生、停止、音量操作を作成する。</summary>
