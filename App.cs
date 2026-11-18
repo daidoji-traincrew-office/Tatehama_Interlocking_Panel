@@ -12,7 +12,7 @@ namespace Tatehama_Interlocking_Panel
         [STAThread]
         public static void Main(string[] args)
         {
-            string path = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "Samples", "Svg動作検証.svg");
+            string path = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "Samples", "ひな型.svg");
             var application = new App();
             application.Run(new SvgTestWindow(File.Exists(path) ? path : null));
         }
