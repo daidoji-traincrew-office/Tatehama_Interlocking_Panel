@@ -27,6 +27,14 @@ namespace Tatehama_Interlocking_Panel.Svg
             XDocument xml;
             using (var input = XmlReader.Create(path, settings)) xml = XDocument.Load(input);
             if (xml.Root == null || xml.Root.Name.LocalName != "svg") throw new InvalidDataException("SVGファイルではありません。");
+            // SharpVectorsのtext/tspan探索はSVG接頭辞に非対応。XNameを維持して既定名前空間へ揃える。
+            if (xml.Root.Name.NamespaceName == "http://www.w3.org/2000/svg")
+            {
+                foreach (var declaration in xml.Root.DescendantsAndSelf().Attributes()
+                    .Where(a => a.IsNamespaceDeclaration && a.Name.LocalName != "xmlns" && a.Value == xml.Root.Name.NamespaceName).ToList())
+                    declaration.Remove();
+                xml.Root.SetAttributeValue("xmlns", xml.Root.Name.NamespaceName);
+            }
             var messages = new List<string>();
             foreach (var image in xml.Descendants().Where(e => e.Name.LocalName == "image").ToList())
             {
