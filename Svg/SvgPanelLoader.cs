@@ -80,6 +80,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             DrawingGroup drawing;
             using (var input = xml.CreateReader()) drawing = reader.Read(input);
             if (drawing == null) throw new InvalidDataException("描画できるSVG要素がありません。");
+            SvgPaintOrder.Apply(drawing, reader.DrawingDocument);
             var drawingMap = new Dictionary<string, Drawing>(StringComparer.Ordinal);
             MapDrawings(drawing, drawingMap);
             var parts = new List<SvgPart>();
