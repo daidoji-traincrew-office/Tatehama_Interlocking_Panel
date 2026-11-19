@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -59,7 +59,8 @@ namespace Tatehama_Interlocking_Panel.Svg
             var reader = new FileSvgReader(new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = false, EnsureViewboxPosition = false });
             var keys = elements.Where(e => Label(e) == "KeyLever_Key").ToList();
             var keyVisibility = new Dictionary<XElement, bool>();
-            if (keys.Count > 0)
+            bool normalizeText = SvgTextLayout.IsRequired(xml);
+            if (keys.Count > 0 || normalizeText)
             {
                 // CSSのカスケードはライブラリへ任せ、制御用に書き換える前の状態を記録する。
                 using (var input = xml.CreateReader()) reader.Read(input);
@@ -76,9 +77,10 @@ namespace Tatehama_Interlocking_Panel.Svg
                 key.SetAttributeValue("visibility", "visible");
                 key.SetAttributeValue("style", string.Join(";", originals[key].Style.Split(';').Where(s => !string.IsNullOrWhiteSpace(s) && !s.TrimStart().StartsWith("display:", StringComparison.OrdinalIgnoreCase) && !s.TrimStart().StartsWith("visibility:", StringComparison.OrdinalIgnoreCase)).Concat(new[] { "display:inline!important", "visibility:visible!important" })));
             }
+            var renderingXml = normalizeText ? SvgTextLayout.CreateRenderingDocument(xml, reader.DrawingDocument, messages) : xml;
             reader = new FileSvgReader(new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = false, EnsureViewboxPosition = false });
             DrawingGroup drawing;
-            using (var input = xml.CreateReader()) drawing = reader.Read(input);
+            using (var input = renderingXml.CreateReader()) drawing = reader.Read(input);
             if (drawing == null) throw new InvalidDataException("描画できるSVG要素がありません。");
             SvgPaintOrder.Apply(drawing, reader.DrawingDocument);
             var drawingMap = new Dictionary<string, Drawing>(StringComparer.Ordinal);
