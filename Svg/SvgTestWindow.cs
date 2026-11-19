@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
@@ -12,7 +13,7 @@ namespace Tatehama_Interlocking_Panel.Svg
     /// <summary>通信を起動せずSVGの読込と操作を確認する専用画面。</summary>
     public sealed class SvgTestWindow : Window
     {
-        private readonly SvgDrawingView image = new SvgDrawingView { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+        private readonly SvgDrawingView image = new SvgDrawingView { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private readonly ComboBox layers = new ComboBox { Margin = new Thickness(4) };
         private readonly StackPanel controls = new StackPanel();
         private readonly TextBlock information = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
@@ -21,10 +22,13 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly AudioPlayer audio = new AudioPlayer();
         private readonly ComboBox sounds = new ComboBox { Width = 190, Margin = new Thickness(4) };
         private readonly Slider zoom = new Slider { Minimum = 0.1, Maximum = 5, Value = 1, Width = 220, TickFrequency = 0.1 };
+        private readonly ComboBox displayMode = new ComboBox { Width = 80, Margin = new Thickness(4), ItemsSource = new[] { "フィット", "自由" }, SelectedIndex = 0 };
         private readonly ScrollViewer viewport = new ScrollViewer
         {
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            VerticalContentAlignment = VerticalAlignment.Stretch,
             Background = new SolidColorBrush(Color.FromRgb(0x4B, 0x64, 0x64))
         };
         private bool isPanning;
@@ -57,8 +61,14 @@ namespace Tatehama_Interlocking_Panel.Svg
                 else receiver.Activate();
             };
             toolbar.Children.Add(receive);
+            displayMode.SelectionChanged += (_, _) => ResetPlacement();
+            toolbar.Children.Add(displayMode);
             toolbar.Children.Add(new TextBlock { Text = "ズーム", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8) });
-            zoom.ValueChanged += (_, _) => image.LayoutTransform = new ScaleTransform(zoom.Value, zoom.Value);
+            zoom.IsEnabled = false;
+            zoom.ValueChanged += (_, _) =>
+            {
+                if (!IsFit) image.LayoutTransform = new ScaleTransform(zoom.Value, zoom.Value);
+            };
             toolbar.Children.Add(zoom);
             root.Children.Add(toolbar);
             var audioToolbar = CreateAudioToolbar();
@@ -76,7 +86,16 @@ namespace Tatehama_Interlocking_Panel.Svg
             sidebar.Children.Add(upper);
             sidebar.Children.Add(messages);
             root.Children.Add(sidebar);
-            viewport.Content = image;
+            var pageHost = new Grid();
+            pageHost.SetBinding(MinWidthProperty, new Binding(nameof(ScrollViewer.ViewportWidth)) { Source = viewport });
+            pageHost.SetBinding(MinHeightProperty, new Binding(nameof(ScrollViewer.ViewportHeight)) { Source = viewport });
+            pageHost.Children.Add(image);
+            viewport.Content = pageHost;
+            viewport.SizeChanged += (_, _) => UpdateFit();
+            viewport.ScrollChanged += (_, e) =>
+            {
+                if (e.ViewportWidthChange != 0 || e.ViewportHeightChange != 0) UpdateFit();
+            };
             viewport.PreviewMouseDown += StartPan;
             viewport.PreviewMouseMove += MovePan;
             viewport.PreviewMouseUp += FinishPan;
@@ -91,10 +110,46 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (!string.IsNullOrWhiteSpace(initialPath)) Loaded += (_, _) => LoadFile(initialPath);
         }
 
+        /// <summary>全ページを表示領域へ収めるモードかどうか。</summary>
+        private bool IsFit => displayMode.SelectedIndex == 0;
+
+        /// <summary>モード変更と再読み込み時に倍率とページ中央の配置を初期化する。</summary>
+        private void ResetPlacement()
+        {
+            EndPan();
+            zoom.IsEnabled = !IsFit;
+            viewport.HorizontalScrollBarVisibility = IsFit ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+            viewport.VerticalScrollBarVisibility = IsFit ? ScrollBarVisibility.Disabled : ScrollBarVisibility.Auto;
+            if (IsFit)
+            {
+                viewport.UpdateLayout();
+                UpdateFit();
+                return;
+            }
+            zoom.Value = 1;
+            image.LayoutTransform = new ScaleTransform(1, 1);
+            viewport.UpdateLayout();
+            viewport.ScrollToHorizontalOffset(viewport.ScrollableWidth / 2);
+            viewport.ScrollToVerticalOffset(viewport.ScrollableHeight / 2);
+        }
+
+        /// <summary>スライダーの制限を使わず、ページ全体が収まる倍率へ追随する。</summary>
+        private void UpdateFit()
+        {
+            if (!IsFit || document == null || document.PageBounds.IsEmpty) return;
+            double width = document.PageBounds.Width;
+            double height = document.PageBounds.Height;
+            if (width <= 0 || height <= 0 || viewport.ViewportWidth <= 0 || viewport.ViewportHeight <= 0) return;
+            double scale = Math.Min(viewport.ViewportWidth / width, viewport.ViewportHeight / height);
+            var current = image.LayoutTransform as ScaleTransform;
+            if (current == null || current.ScaleX != scale)
+                image.LayoutTransform = new ScaleTransform(scale, scale);
+        }
+
         /// <summary>中ボタンを押した位置とスクロール位置を保持してパンを開始する。</summary>
         private void StartPan(object sender, MouseButtonEventArgs e)
         {
-            if (e.ChangedButton != MouseButton.Middle || !viewport.CaptureMouse()) return;
+            if (IsFit || e.ChangedButton != MouseButton.Middle || !viewport.CaptureMouse()) return;
             panStart = e.GetPosition(viewport);
             panOffset = new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
             isPanning = true;
@@ -137,6 +192,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void ZoomAtPointer(object sender, MouseWheelEventArgs e)
         {
             e.Handled = true;
+            if (IsFit) return;
             EndPan();
             Point imagePoint = e.GetPosition(image);
             Point pointer = e.GetPosition(viewport);
@@ -206,6 +262,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 layers.SelectedIndex = document.Layers.Count > 1 ? 1 : 0;
                 messages.Text = string.Join(Environment.NewLine, document.Messages);
                 Title = "SVG動作検証 - " + Path.GetFileName(path);
+                ResetPlacement();
             }
             catch (Exception exception)
             {

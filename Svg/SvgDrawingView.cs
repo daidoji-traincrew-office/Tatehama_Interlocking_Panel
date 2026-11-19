@@ -4,7 +4,7 @@ using System.Windows.Media;
 
 namespace Tatehama_Interlocking_Panel.Svg
 {
-    /// <summary>初期描画範囲を固定原点としてベクター描画する。</summary>
+    /// <summary>SVGページの原点と領域を保ってベクター描画する。</summary>
     public sealed class SvgDrawingView : FrameworkElement
     {
         private DrawingGroup drawing;
@@ -17,7 +17,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (drawing != null) drawing.Changed -= OnDrawingChanged;
             drawing = document.Drawing;
             this.document = document;
-            bounds = document.Bounds;
+            bounds = document.PageBounds;
             drawing.Changed += OnDrawingChanged;
             InvalidateMeasure();
             InvalidateVisual();
@@ -33,14 +33,15 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (e.Property == LayoutTransformProperty) InvalidateVisual();
         }
 
-        /// <summary>初期範囲をスクロール領域の大きさとする。</summary>
-        protected override Size MeasureOverride(Size availableSize) => bounds.IsEmpty ? new Size() : new Size(Math.Max(1, bounds.Width), Math.Max(1, bounds.Height));
+        /// <summary>ページサイズをスクロール領域の大きさとする。</summary>
+        protected override Size MeasureOverride(Size availableSize) => bounds.IsEmpty ? new Size() : new Size(bounds.Width, bounds.Height);
 
-        /// <summary>状態変更によるBounds変動に影響されない原点で描画する。</summary>
+        /// <summary>ページ原点へ移動し、ページ外の描画を切り取る。</summary>
         protected override void OnRender(DrawingContext drawingContext)
         {
             base.OnRender(drawingContext);
             if (drawing == null || bounds.IsEmpty) return;
+            drawingContext.PushClip(new RectangleGeometry(new Rect(0, 0, bounds.Width, bounds.Height)));
             drawingContext.PushTransform(new TranslateTransform(-bounds.X, -bounds.Y));
             double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
             if (PresentationSource.FromVisual(this)?.RootVisual is Visual root)
@@ -51,6 +52,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 scale *= (end - start).Length;
             }
             document.Draw(drawingContext, scale);
+            drawingContext.Pop();
             drawingContext.Pop();
         }
     }

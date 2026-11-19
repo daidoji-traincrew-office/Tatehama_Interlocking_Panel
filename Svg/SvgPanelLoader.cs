@@ -140,13 +140,32 @@ namespace Tatehama_Interlocking_Panel.Svg
                         messages.Add($"入れ子変形は外側を優先 [{part.Id}] ← [{ancestor.Id}]。子の回転・縮小を抑止（表示と塗りは独立）。");
                         break;
                     }
-            var result = new SvgPanelDocument { Drawing = drawing, Parts = parts.AsReadOnly(), Layers = layers.AsReadOnly(), Messages = messages.AsReadOnly(), Bounds = drawing.Bounds };
+            var result = new SvgPanelDocument { Drawing = drawing, Parts = parts.AsReadOnly(), Layers = layers.AsReadOnly(), Messages = messages.AsReadOnly(), Bounds = drawing.Bounds, PageBounds = GetPageBounds((SvgSvgElement)reader.DrawingDocument.GetSvgById((string)xml.Root.Attribute("id"))) };
             result.FilterRenderer = new SvgFilterRenderer(drawing, SvgFilterDefinition.Read(xml, result.Parts, reader.DrawingDocument, messages));
             var displayBounds = result.Bounds;
             displayBounds.Union(result.FilterRenderer.GetBounds());
             result.Bounds = displayBounds;
             result.Initialize();
             return result;
+        }
+
+        /// <summary>DOMで単位と既定サイズを解決し、viewBox変換後のviewportをページ範囲として取得する。</summary>
+        private static Rect GetPageBounds(SvgSvgElement root)
+        {
+            // SharpVectorsはviewBoxとpreserveAspectRatioを既にviewportへ変換済み。
+            // 描画側と同じ丸めを使い、非0のviewBox原点や余白をページ原点へ持ち込まない。
+            if (root.Width.AnimVal.ValueInSpecifiedUnits <= 0 || root.Height.AnimVal.ValueInSpecifiedUnits <= 0)
+                return Rect.Empty;
+            double width = Math.Round(root.Width.AnimVal.Value, 4);
+            double height = Math.Round(root.Height.AnimVal.Value, 4);
+            if (double.IsFinite(width) && double.IsFinite(height) && width > 0 && height > 0)
+                return new Rect(0, 0, width, height);
+            // viewportサイズ未解決時はSharpVectorsもviewBox座標のまま描画する。
+            var viewBox = root.ViewBox.AnimVal;
+            if (viewBox != null && double.IsFinite(viewBox.X) && double.IsFinite(viewBox.Y) &&
+                double.IsFinite(viewBox.Width) && double.IsFinite(viewBox.Height) && viewBox.Width > 0 && viewBox.Height > 0)
+                return new Rect(viewBox.X, viewBox.Y, viewBox.Width, viewBox.Height);
+            return Rect.Empty;
         }
 
         /// <summary>RuntimeのSVG IDから実際の描画階層を対応付ける。</summary>

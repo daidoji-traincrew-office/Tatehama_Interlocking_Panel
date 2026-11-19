@@ -79,6 +79,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         public IReadOnlyList<SvgPart> Layers { get; internal set; }
         /// <summary>読み込み時の除外や制限のログ。</summary>
         public IReadOnlyList<string> Messages { get; internal set; }
+        /// <summary>WPF描画座標でのSVGページ範囲。内容のはみ出しやフィルター領域を含まない。</summary>
+        public Rect PageBounds { get; internal set; }
         /// <summary>読み込み時の描画範囲。</summary>
         public Rect Bounds { get; internal set; }
 
