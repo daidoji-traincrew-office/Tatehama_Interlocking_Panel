@@ -56,7 +56,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (!ids.Add(id)) throw new InvalidDataException($"IDが重複しています [{id}]");
             }
             var originals = elements.ToDictionary(e => e, e => new { Style = (string)e.Attribute("style") ?? "", Display = (string)e.Attribute("display"), Visibility = (string)e.Attribute("visibility") });
-            var reader = new FileSvgReader(new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = false, EnsureViewboxPosition = false });
+            var drawingSettings = new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = false, EnsureViewboxPosition = false };
+            drawingSettings.Visitors.FontFamilyVisitor = new SvgFontFamilyVisitor();
+            var reader = new FileSvgReader(drawingSettings);
             var keys = elements.Where(e => Label(e) == "KeyLever_Key").ToList();
             var keyVisibility = new Dictionary<XElement, bool>();
             bool normalizeText = SvgTextLayout.IsRequired(xml);
@@ -78,7 +80,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 key.SetAttributeValue("style", string.Join(";", originals[key].Style.Split(';').Where(s => !string.IsNullOrWhiteSpace(s) && !s.TrimStart().StartsWith("display:", StringComparison.OrdinalIgnoreCase) && !s.TrimStart().StartsWith("visibility:", StringComparison.OrdinalIgnoreCase)).Concat(new[] { "display:inline!important", "visibility:visible!important" })));
             }
             var renderingXml = normalizeText ? SvgTextLayout.CreateRenderingDocument(xml, reader.DrawingDocument, messages) : xml;
-            reader = new FileSvgReader(new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = false, EnsureViewboxPosition = false });
+            reader = new FileSvgReader(drawingSettings);
             DrawingGroup drawing;
             using (var input = renderingXml.CreateReader()) drawing = reader.Read(input);
             if (drawing == null) throw new InvalidDataException("描画できるSVG要素がありません。");
