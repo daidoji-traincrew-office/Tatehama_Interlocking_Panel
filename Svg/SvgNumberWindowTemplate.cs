@@ -40,7 +40,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             windows = windows.Where(window => !window.Descendants().Any(IsDot)).ToList();
             if (windows.Count == 0) return;
             string templatePath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(path)), "NumberWindow.svg");
-            if (!File.Exists(templatePath)) templatePath = Path.Combine(AppContext.BaseDirectory, "Samples", "NumberWindow.svg");
+            if (!File.Exists(templatePath)) templatePath = Path.Combine(AppContext.BaseDirectory, "新連動盤", "NumberWindow.svg");
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
             XDocument template;
             using (var input = XmlReader.Create(templatePath, settings)) template = XDocument.Load(input);

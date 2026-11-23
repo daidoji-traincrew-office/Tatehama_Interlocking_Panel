@@ -15,8 +15,8 @@ dotnet run
 dotnet run -- "C:\任意の場所\信号盤.svg"
 ```
 
-`E:\Soft\TATEHAMA_Tools\新連動盤` の `TH70.svg`・`ひな形.svg`・`NumberWindow.svg` をプロジェクト内の `Samples` へリンクし、ビルド時に出力先へコピーする。
-引数で指定したSVGを優先する。引数なしでは元フォルダの `TH70.svg` があれば開き、なければ `Samples/TH70.svg` を開く。
+ビルド・発行時に、実行フォルダの `新連動盤` を `E:\Soft\TATEHAMA_Tools\新連動盤` へのディレクトリジャンクションとして作成する。SVGのコピーは行わず、編集元を直接参照する。
+引数で指定したSVGを優先する。引数なしでは `新連動盤/TH70_浜園.svg` を開く。
 「SVGを開く」で切り替え、レイヤー選択後に各部品を手動操作する。「再読込」で現在のSVGと外部部品を読み直し、元ファイルの編集を反映する。
 読み込み失敗時は現在の表示と再読込対象を保持する。
 音声欄でWAVの単発再生・ループ・全停止・音量を操作できる。
@@ -97,7 +97,7 @@ GaussianBlur / Offset / Flood / Composite / Mergeに対応する。
 ## 列番窓
 
 `inkscape:label="NumberWindow"` のグループは、同じフォルダーの `NumberWindow.svg` を読み込んで描画を差し替える。
-同じフォルダーにない場合はアプリの `Samples/NumberWindow.svg` を使う。読み込み時に毎回部品ファイルを参照する。
+同じフォルダーにない場合はアプリの `新連動盤/NumberWindow.svg` を使う。読み込み時に毎回部品ファイルを参照する。
 既存グループのtransformを保ち、直下の最初のrectを配置枠とする。配置枠のx/y/width/heightは単位なし数値で指定する。
 部品SVGのviewBoxと全描画内容を使い、ドットの形状・位置・間隔はSVG側で編集する。
 部品のIDとurl/href参照は各窓で一意化する。style要素内のIDセレクター・ID参照には未対応。
