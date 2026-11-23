@@ -15,6 +15,7 @@ namespace Tatehama_Interlocking_Panel.Svg
     {
         private readonly SvgDrawingView image = new SvgDrawingView { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private readonly ComboBox layers = new ComboBox { Margin = new Thickness(4) };
+        private readonly Button reload = new Button { Content = "再読込", IsEnabled = false, Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
         private readonly StackPanel controls = new StackPanel();
         private readonly TextBlock information = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
         private readonly TextBlock status = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4) };
@@ -35,6 +36,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private Point panStart;
         private Point panOffset;
         private SvgPanelDocument document;
+        private string currentPath;
         private ReceiveWindow receiver;
 
         /// <summary>任意の初期SVGパスを指定して検証画面を作る。</summary>
@@ -49,6 +51,8 @@ namespace Tatehama_Interlocking_Panel.Svg
             var open = new Button { Content = "SVGを開く", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
             open.Click += (_, _) => SelectFile();
             toolbar.Children.Add(open);
+            reload.Click += (_, _) => LoadFile(currentPath);
+            toolbar.Children.Add(reload);
             var receive = new Button { Content = "通信受信検証", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
             receive.Click += (_, _) =>
             {
@@ -256,7 +260,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             try
             {
-                document = new SvgPanelLoader().Load(Path.GetFullPath(path));
+                string fullPath = Path.GetFullPath(path);
+                var loadedDocument = new SvgPanelLoader().Load(fullPath);
+                document = loadedDocument;
+                currentPath = fullPath;
+                reload.IsEnabled = true;
                 image.SetDocument(document);
                 layers.ItemsSource = document.Layers;
                 layers.SelectedIndex = document.Layers.Count > 1 ? 1 : 0;
