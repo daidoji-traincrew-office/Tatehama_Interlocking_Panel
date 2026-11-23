@@ -301,6 +301,20 @@ namespace Tatehama_Interlocking_Panel.Svg
                 row.Children.Add(combo);
                 controls.Children.Add(row);
             }
+            if (operations.Any(p => p.Label == "NumberWindow"))
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
+                row.Children.Add(new TextBlock { Text = "NumberWindow", Width = 130, VerticalAlignment = VerticalAlignment.Center });
+                var combo = new ComboBox { Width = 145, ItemsSource = new[] { "全消灯", "全点灯", "市松模様", "01234567" }, SelectedIndex = state.NumberWindow.HasValue ? (int)state.NumberWindow.Value : -1 };
+                combo.SelectionChanged += (_, _) =>
+                {
+                    if (combo.SelectedIndex < 0 || combo.SelectedIndex > 3) return;
+                    document.SetNumberWindowPattern(layer, (NumberWindowPattern)combo.SelectedIndex);
+                    UpdateState(layer);
+                };
+                row.Children.Add(combo);
+                controls.Children.Add(row);
+            }
             UpdateState(layer);
         }
 
@@ -323,7 +337,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateState(SvgPart layer)
         {
             var state = document.GetState(layer);
-            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\n入れ子の変形は外側優先。詳細はログ参照。";
+            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\nNumberWindow {state.NumberWindow?.ToString() ?? "任意パターン"}\n入れ子の変形は外側優先。詳細はログ参照。";
         }
     }
 }

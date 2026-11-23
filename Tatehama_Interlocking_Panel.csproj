@@ -20,6 +20,7 @@
     <PackageReference Include="SharpVectors" Version="1.8.5" />
     <None Update="Samples\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="E:\Soft\TATEHAMA_Tools\新連動盤\ひな形.svg" Link="Samples\ひな型.svg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="E:\Soft\TATEHAMA_Tools\新連動盤\NumberWindow.svg" Link="Samples\NumberWindow.svg" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Sound\*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

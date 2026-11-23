@@ -58,6 +58,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         public bool ButtonPressed { get; internal set; }
         /// <summary>軌道表示灯の操作状態。</summary>
         public int TrackLight { get; internal set; } = -1;
+        /// <summary>列番窓の検証パターン。任意配列設定時はnull。</summary>
+        public NumberWindowPattern? NumberWindow { get; internal set; } = NumberWindowPattern.Off;
         /// <summary>その他表示灯の操作状態。</summary>
         public int OtherLight { get; internal set; } = -1;
     }
@@ -66,9 +68,10 @@ namespace Tatehama_Interlocking_Panel.Svg
     public sealed class SvgPanelDocument
     {
         /// <summary>操作対象とするラベルの一覧。</summary>
-        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight" };
+        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "NumberWindow" };
         private readonly Dictionary<SvgPart, SvgLayerState> states = new Dictionary<SvgPart, SvgLayerState>();
         private readonly Dictionary<SvgPart, List<SvgPart>> operations = new Dictionary<SvgPart, List<SvgPart>>();
+        private readonly Dictionary<SvgPart, SvgNumberWindowDisplay> numberWindows = new();
         private readonly HashSet<Drawing> layerDrawings = new HashSet<Drawing>();
         private readonly Dictionary<Drawing, Brush> initialFills = new Dictionary<Drawing, Brush>();
         /// <summary>対応するWPFベクター描画。</summary>
@@ -109,6 +112,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 states.Add(layer, state);
             }
             CaptureFills(Drawing);
+            foreach (var window in Parts.Where(p => p.Label == "NumberWindow"))
+                numberWindows.Add(window, new SvgNumberWindowDisplay(window));
         }
 
         /// <summary>レバー角度を初期姿勢から設定する。</summary>
@@ -157,6 +162,21 @@ namespace Tatehama_Interlocking_Panel.Svg
             else states[layer].OtherLight = value;
             Brush brush = value < 0 ? null : new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[value]));
             foreach (var part in GetOperations(layer).Where(p => p.Label == label)) Paint(part.Drawing, brush);
+        }
+
+        /// <summary>選択レイヤーの全列番窓へ検証パターンを表示する。</summary>
+        public void SetNumberWindowPattern(SvgPart layer, NumberWindowPattern pattern)
+        {
+            SetNumberWindowPattern(layer, SvgNumberWindowDisplay.CreatePattern(pattern));
+            states[layer].NumberWindow = pattern;
+        }
+
+        /// <summary>選択レイヤーの全列番窓へ任意の[8桁,7行,5列]配列を表示する。</summary>
+        public void SetNumberWindowPattern(SvgPart layer, bool[,,] pattern)
+        {
+            SvgNumberWindowDisplay.Validate(pattern);
+            foreach (var window in GetOperations(layer).Where(p => p.Label == "NumberWindow")) numberWindows[window].SetPattern(pattern);
+            states[layer].NumberWindow = null;
         }
 
         /// <summary>所属する最も近いレイヤーを返す。</summary>

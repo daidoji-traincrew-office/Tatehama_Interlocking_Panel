@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -27,6 +27,8 @@ namespace Tatehama_Interlocking_Panel.Svg
             XDocument xml;
             using (var input = XmlReader.Create(path, settings)) xml = XDocument.Load(input);
             if (xml.Root == null || xml.Root.Name.LocalName != "svg") throw new InvalidDataException("SVGファイルではありません。");
+            var messages = new List<string>();
+            SvgNumberWindowTemplate.Apply(xml, path, messages);
             // SharpVectorsのtext/tspan探索はSVG接頭辞に非対応。XNameを維持して既定名前空間へ揃える。
             if (xml.Root.Name.NamespaceName == "http://www.w3.org/2000/svg")
             {
@@ -35,7 +37,6 @@ namespace Tatehama_Interlocking_Panel.Svg
                     declaration.Remove();
                 xml.Root.SetAttributeValue("xmlns", xml.Root.Name.NamespaceName);
             }
-            var messages = new List<string>();
             foreach (var image in xml.Descendants().Where(e => e.Name.LocalName == "image").ToList())
             {
                 messages.Add($"imageを除外 [{(string)image.Attribute("id") ?? "IDなし"}]");
