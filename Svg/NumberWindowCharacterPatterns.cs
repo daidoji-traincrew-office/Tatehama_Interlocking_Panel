@@ -70,12 +70,33 @@ namespace Tatehama_Interlocking_Panel.Svg
             foreach (var rune in (text ?? "").EnumerateRunes())
             {
                 if (digit == 8) break;
-                var rows = GetRows(rune.ToString());
-                for (int row = 0; row < 7; row++)
-                    for (int column = 0; column < 5; column++) result[digit, row, column] = rows[row][column] == '1';
+                if (rune.Value != ' ')
+                {
+                    var rows = GetRows(rune.ToString());
+                    for (int row = 0; row < 7; row++)
+                        for (int column = 0; column < 5; column++) result[digit, row, column] = rows[row][column] == '1';
+                }
                 digit++;
             }
             return result;
+        }
+
+        /// <summary>列番の先頭を最低1桁、数字を最低4桁に空白補完し、先頭8桁を表示配列へ変換する。</summary>
+        public bool[,,] CreateTrainNumberPattern(string text)
+        {
+            var runes = (text ?? "").EnumerateRunes().ToArray();
+            int numberStart = Array.FindIndex(runes, rune => rune.Value >= '0' && rune.Value <= '9');
+            if (numberStart < 0) numberStart = runes.Length;
+            int numberEnd = numberStart;
+            while (numberEnd < runes.Length && runes[numberEnd].Value >= '0' && runes[numberEnd].Value <= '9') numberEnd++;
+
+            var formatted = new StringBuilder();
+            for (int digit = 0; digit < numberStart; digit++) formatted.Append(runes[digit].ToString());
+            if (numberStart == 0) formatted.Append(' ');
+            int numberLength = numberEnd - numberStart;
+            formatted.Append(' ', Math.Max(0, 4 - numberLength));
+            for (int digit = numberStart; digit < runes.Length; digit++) formatted.Append(runes[digit].ToString());
+            return CreatePattern(formatted.ToString());
         }
 
         /// <summary>JSON全体を検証してから既存データを置き換える。</summary>

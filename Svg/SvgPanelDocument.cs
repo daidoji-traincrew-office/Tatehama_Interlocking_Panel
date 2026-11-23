@@ -182,10 +182,10 @@ namespace Tatehama_Interlocking_Panel.Svg
             states[layer].NumberWindow = null;
         }
 
-        /// <summary>選択レイヤーの全列番窓へ最大8文字を表示する。</summary>
+        /// <summary>選択レイヤーの全列番窓へ先頭最低1桁、数字最低4桁に空白補完した列番の先頭8桁を表示する。</summary>
         public void SetNumberWindowText(SvgPart layer, string text, NumberWindowCharacterPatterns patterns = null)
         {
-            SetNumberWindowPattern(layer, (patterns ?? NumberWindowCharacterPatterns.Default).CreatePattern(text));
+            SetNumberWindowPattern(layer, (patterns ?? NumberWindowCharacterPatterns.Default).CreateTrainNumberPattern(text));
         }
         /// <summary>所属する最も近いレイヤーを返す。</summary>
         private SvgPart GetLayer(SvgPart part)
