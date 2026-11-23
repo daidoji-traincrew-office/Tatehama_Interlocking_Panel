@@ -14,6 +14,8 @@ namespace Tatehama_Interlocking_Panel.Communication;
 public sealed class ReceiveClient : IAsyncDisposable
 {
     private readonly SemaphoreSlim _lifecycle = new(1, 1);
+    private readonly SemaphoreSlim _operations = new(1, 1);
+    private HubConnection? _connection;
     private CancellationTokenSource? _cancellation;
     private Task? _worker;
     private Uri? _server;
@@ -27,6 +29,32 @@ public sealed class ReceiveClient : IAsyncDisposable
 
     /// <summary>認証開始から通信終了までのセッション実行状態を通知する。</summary>
     public event Action<bool>? RunningChanged;
+
+    /// <summary>操作を送信できる実接続状態。</summary>
+    public bool IsConnected => _connection?.State == HubConnectionState.Connected;
+
+    /// <summary>押下と解放を順番に送り、操作応答を受信ストアへ統合する。再送は行わない。</summary>
+    public async Task<bool> SendOperationAsync(PanelOperation operation)
+    {
+        ArgumentNullException.ThrowIfNull(operation);
+        var connection = _connection;
+        if (_disposed || connection?.State != HubConnectionState.Connected) return false;
+        await _operations.WaitAsync();
+        try
+        {
+            if (_disposed || !ReferenceEquals(connection, _connection) || connection.State != HubConnectionState.Connected) return false;
+            var response = await connection.InvokeAsync<JsonElement>(operation.Method, operation.Payload, _cancellation?.Token ?? CancellationToken.None);
+            if (!ReferenceEquals(connection, _connection)) return false;
+            State.AcceptOperationResponse(operation, response);
+            return response.ValueKind == JsonValueKind.Object;
+        }
+        catch (Exception)
+        {
+            StatusChanged?.Invoke("操作を送信できませんでした");
+            return false;
+        }
+        finally { _operations.Release(); }
+    }
 
     /// <summary>一つの通信セッションを開始する。認証はワーカー内で実行する。</summary>
     public async Task ConnectAsync(Uri server)
@@ -79,8 +107,10 @@ public sealed class ReceiveClient : IAsyncDisposable
                     connection.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
                     StatusChanged?.Invoke("接続中");
                     await connection.StartAsync(cancellationToken);
+                    _connection = connection;
                     StatusChanged?.Invoke("接続済み");
-                    await closed.Task.WaitAsync(cancellationToken);
+                    try { await closed.Task.WaitAsync(cancellationToken); }
+                    finally { _connection = null; }
                 }
                 catch (HttpRequestException exception) when (exception.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
                 {

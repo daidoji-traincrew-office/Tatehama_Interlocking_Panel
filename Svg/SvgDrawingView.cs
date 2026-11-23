@@ -10,6 +10,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private DrawingGroup drawing;
         private Rect bounds;
         private SvgPanelDocument document;
+        private SvgLayerHitTest layerHitTest;
 
         /// <summary>表示する文書を交換する。</summary>
         public void SetDocument(SvgPanelDocument document)
@@ -17,6 +18,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (drawing != null) drawing.Changed -= OnDrawingChanged;
             drawing = document.Drawing;
             this.document = document;
+            layerHitTest = new SvgLayerHitTest(document);
             bounds = document.PageBounds;
             drawing.Changed += OnDrawingChanged;
             InvalidateMeasure();
@@ -25,6 +27,9 @@ namespace Tatehama_Interlocking_Panel.Svg
 
         /// <summary>状態変更後のDrawingを再描画する。</summary>
         private void OnDrawingChanged(object sender, EventArgs e) => InvalidateVisual();
+
+        /// <summary>このビューの局所座標から、最前面の物体が所属するレイヤーを取得する。</summary>
+        public SvgPart HitTestLayer(Point point) => layerHitTest?.HitTest(new Point(point.X + bounds.X, point.Y + bounds.Y));
 
         /// <summary>ズーム変更後は局所画像も新しい画素密度で描画する。</summary>
         protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)

@@ -12,7 +12,8 @@ namespace Tatehama_Interlocking_Panel;
 /// <summary>サーバー認証・受信JSONを独立して検証する画面。</summary>
 public sealed class ReceiveWindow : Window
 {
-    private readonly ReceiveClient _client = new();
+    private readonly ReceiveClient _client;
+    private readonly bool _ownsClient;
     private readonly TextBox _server = new() { IsReadOnly = true, MinWidth = 400, Margin = new Thickness(4) };
     private readonly TextBlock _status = new() { Text = "未接続", Margin = new Thickness(8) };
     private readonly Button _connect = new() { Content = "認証して接続", Margin = new Thickness(4) };
@@ -24,8 +25,16 @@ public sealed class ReceiveWindow : Window
     private bool _closed;
 
     /// <summary>設定済みURLの表示と接続操作、二種類のJSONビューを用意する。</summary>
-    public ReceiveWindow()
+    public ReceiveWindow() : this(new ReceiveClient(), true) { }
+
+    /// <summary>共有クライアントを表示する。画面を閉じても通信は継続する。</summary>
+    public ReceiveWindow(ReceiveClient client) : this(client, false) { }
+
+    /// <summary>クライアントの所有権を指定して受信画面を構築する。</summary>
+    private ReceiveWindow(ReceiveClient client, bool ownsClient)
     {
+        _client = client ?? throw new ArgumentNullException(nameof(client));
+        _ownsClient = ownsClient;
         Title = "通信受信検証";
         Width = 1000;
         Height = 750;
@@ -141,7 +150,7 @@ public sealed class ReceiveWindow : Window
         _client.StatusChanged -= OnStatusChanged;
         _client.RunningChanged -= OnRunningChanged;
         _client.State.Changed -= OnReceived;
-        await _client.DisposeAsync();
+        if (_ownsClient) await _client.DisposeAsync();
         _closed = true;
         Close();
     }

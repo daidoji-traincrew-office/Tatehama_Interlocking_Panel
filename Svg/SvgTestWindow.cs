@@ -1,16 +1,18 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
+using Tatehama_Interlocking_Panel.Communication;
 
 namespace Tatehama_Interlocking_Panel.Svg
 {
-    /// <summary>通信を起動せずSVGの読込と操作を確認する専用画面。</summary>
+    /// <summary>SVGの手動検証とサーバー状態の表示・操作を行う画面。</summary>
     public sealed class SvgTestWindow : Window
     {
         private readonly SvgDrawingView image = new SvgDrawingView { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
@@ -38,6 +40,15 @@ namespace Tatehama_Interlocking_Panel.Svg
         private SvgPanelDocument document;
         private string currentPath;
         private ReceiveWindow receiver;
+        private readonly ReceiveClient client = new();
+        private readonly ComboBox dataMode = new() { Width = 125, Margin = new Thickness(4), ItemsSource = new[] { "手動モード", "サーバーデータ" }, SelectedIndex = 0 };
+        private readonly TextBlock connectionStatus = new() { Text = "未接続", Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Center };
+        private SvgPanelController controller;
+        private SvgPart pressedLayer;
+        private PanelOperation pendingRelease;
+        private bool closed;
+        private bool closing;
+        private Task pendingOperations = Task.CompletedTask;
         private NumberWindowPatternEditorWindow patternEditor;
         private readonly System.Collections.Generic.Dictionary<string, string> windowTexts = new();
 
@@ -48,7 +59,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             Width = 1200;
             Height = 800;
             var root = new DockPanel();
-            var toolbar = new StackPanel { Orientation = Orientation.Horizontal };
+            var toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(toolbar, Dock.Top);
             var open = new Button { Content = "SVGを開く", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
             open.Click += (_, _) => SelectFile();
@@ -63,13 +74,31 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 if (receiver == null)
                 {
-                    receiver = new ReceiveWindow();
+                    receiver = new ReceiveWindow(client) { Owner = this };
                     receiver.Closed += (_, _) => receiver = null;
                     receiver.Show();
                 }
                 else receiver.Activate();
             };
             toolbar.Children.Add(receive);
+            toolbar.Children.Add(dataMode);
+            toolbar.Children.Add(connectionStatus);
+            dataMode.SelectionChanged += (_, _) =>
+            {
+                ReleasePanelButton();
+                controls.IsEnabled = !IsServerMode;
+                if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
+                ShowLayer();
+            };
+            client.State.Changed += OnReceived;
+            client.StatusChanged += OnConnectionStatus;
+            image.MouseDown += OperatePanel;
+            image.MouseUp += (_, e) =>
+            {
+                if (e.ChangedButton == MouseButton.Left || e.ChangedButton == MouseButton.Right) ReleasePanelButton();
+            };
+            image.LostMouseCapture += (_, _) => ReleasePanelButton();
+            Deactivated += (_, _) => ReleasePanelButton();
             displayMode.SelectionChanged += (_, _) => ResetPlacement();
             toolbar.Children.Add(displayMode);
             toolbar.Children.Add(new TextBlock { Text = "ズーム", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8) });
@@ -114,9 +143,132 @@ namespace Tatehama_Interlocking_Panel.Svg
             root.Children.Add(viewport);
             Content = root;
             audio.PlaybackFailed += exception => MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
-            Closed += (_, _) => { patternEditor?.Close(); audio.Dispose(); };
+            Closing += async (_, e) =>
+            {
+                if (closed) return;
+                e.Cancel = true;
+                if (closing) return;
+                closing = true;
+                IsEnabled = false;
+                var release = pendingRelease;
+                if (release == null) ReleasePanelButton();
+                else
+                {
+                    pendingRelease = null;
+                    pressedLayer = null;
+                    if (image.IsMouseCaptured) image.ReleaseMouseCapture();
+                }
+                if (release != null) await client.SendOperationAsync(release);
+                await pendingOperations;
+                closed = true;
+                client.State.Changed -= OnReceived;
+                client.StatusChanged -= OnConnectionStatus;
+                patternEditor?.Close();
+                receiver?.Close();
+                await client.DisposeAsync();
+                audio.Dispose();
+                _ = Dispatcher.BeginInvoke(new Action(Close));
+            };
             layers.SelectionChanged += (_, _) => ShowLayer();
             if (!string.IsNullOrWhiteSpace(initialPath)) Loaded += (_, _) => LoadFile(initialPath);
+        }
+
+        /// <summary>サーバー受信値を使用するモードかを取得する。</summary>
+        private bool IsServerMode => dataMode.SelectedIndex == 1;
+
+        /// <summary>受信処理をUIスレッドへ移し、手動モードでは表示を維持する。</summary>
+        private void OnReceived(ReceiveSnapshot snapshot)
+        {
+            Dispatcher.BeginInvoke(new Action(() => { if (!closed && !closing && IsServerMode) ApplySnapshot(client.State.Snapshot, true); }));
+        }
+
+        /// <summary>接続状態を表示し、ネットワーク異常灯へ反映する。</summary>
+        private void OnConnectionStatus(string text)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (closed) return;
+                connectionStatus.Text = text;
+                if (IsServerMode) controller?.UpdateConnection(client.IsConnected);
+            }));
+        }
+
+        /// <summary>受信値を表示し、選択レイヤーの情報も更新する。</summary>
+        private void ApplySnapshot(ReceiveSnapshot snapshot, bool playSounds)
+        {
+            controller?.Apply(snapshot, playSounds);
+            controller?.UpdateConnection(client.IsConnected);
+            if (layers.SelectedItem is SvgPart layer) UpdateState(layer);
+        }
+
+        /// <summary>レイヤー全体の当たり判定から操作を行う。</summary>
+        private void OperatePanel(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton != MouseButton.Left && e.ChangedButton != MouseButton.Right) return;
+            if (closing || pressedLayer != null || document == null) return;
+            var layer = image.HitTestLayer(e.GetPosition(image));
+            if (layer == null) return;
+            layers.SelectedItem = layer;
+            bool right = e.ChangedButton == MouseButton.Right;
+            if (IsServerMode)
+            {
+                if (!client.IsConnected) return;
+                var operation = controller.CreateOperation(layer, right, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
+                if (operation == null) return;
+                if (operation.Collection == "PhysicalButtons")
+                {
+                    if (!image.CaptureMouse()) return;
+                    pressedLayer = layer;
+                    pendingRelease = controller.CreateOperation(layer, right, false, true);
+                }
+                SendOperation(operation);
+            }
+            else
+            {
+                var operations = document.GetOperations(layer).ToList();
+                var state = document.GetState(layer);
+                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && operations.Any(part => part.Label == "KeyLever_Key"))
+                    SetManualKeyVisible(layer, !state.KeyVisible);
+                else foreach (string label in new[] { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key" })
+                {
+                    if (!operations.Any(part => part.Label == label)) continue;
+                    int angle = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
+                    SetManualAngle(layer, label, Math.Clamp(angle + (right ? 35 : -35), -35, 35));
+                }
+                if (operations.Any(part => part.Label == "Button") && image.CaptureMouse())
+                {
+                    pressedLayer = layer;
+                    SetManualButton(layer, true);
+                }
+                UpdateState(layer);
+            }
+            e.Handled = true;
+        }
+
+        /// <summary>キャプチャ喪失やモード切替でも押下した元のボタンを解放する。</summary>
+        private void ReleasePanelButton()
+        {
+            var layer = pressedLayer;
+            var operation = pendingRelease;
+            pressedLayer = null;
+            pendingRelease = null;
+            if (image.IsMouseCaptured) image.ReleaseMouseCapture();
+            if (layer == null) return;
+            if (operation != null) SendOperation(operation);
+            else if (document != null) { SetManualButton(layer, false); UpdateState(layer); }
+        }
+
+        /// <summary>既存の通信契約で操作を送り、失敗を画面へ通知する。</summary>
+        private void SendOperation(PanelOperation operation)
+        {
+            pendingOperations = Task.WhenAll(pendingOperations, SendOperationAsync(operation));
+        }
+
+        /// <summary>送信完了を待機し、画面の終了前に操作を完了させる。</summary>
+        private async Task SendOperationAsync(PanelOperation operation)
+        {
+            if (!await client.SendOperationAsync(operation) && !closed && !closing)
+                connectionStatus.Text = "操作を送信できませんでした";
         }
 
         /// <summary>全ページを表示領域へ収めるモードかどうか。</summary>
@@ -253,6 +405,48 @@ namespace Tatehama_Interlocking_Panel.Svg
             }
         }
 
+        /// <summary>操作音をSoundフォルダーから単発再生する。</summary>
+        private void PlayOperationSound(string fileName)
+        {
+            try { audio.Play(Path.Combine(AppContext.BaseDirectory, "Sound", fileName), false); }
+            catch (Exception exception)
+            {
+                MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        /// <summary>従来の候補から手動操作音を選ぶ。</summary>
+        private void PlayManualSound(string prefix, int count) => PlayOperationSound($"{prefix}_{Random.Shared.Next(1, count + 1):00}.wav");
+
+        /// <summary>手動てこの角度が変わったときに対応する操作音を鳴らす。</summary>
+        private void SetManualAngle(SvgPart layer, string label, int angle)
+        {
+            var state = document.GetState(layer);
+            int previous = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
+            document.SetAngle(layer, label, angle);
+            if (previous == angle) return;
+            if (label != "Lever_Handle") PlayManualSound("keychain", 9);
+            PlayManualSound("switch", 8);
+        }
+
+        /// <summary>手動ボタンの押下状態が変わったときだけ押下・解放音を鳴らす。</summary>
+        private void SetManualButton(SvgPart layer, bool pressed)
+        {
+            bool previous = document.GetState(layer).ButtonPressed;
+            document.SetButtonPressed(layer, pressed);
+            if (previous != pressed) PlayManualSound(pressed ? "push" : "pull", 12);
+        }
+
+        /// <summary>手動の鍵の挿抜時に従来の鍵束音と挿抜音を鳴らす。</summary>
+        private void SetManualKeyVisible(SvgPart layer, bool visible)
+        {
+            bool previous = document.GetState(layer).KeyVisible;
+            document.SetKeyVisible(layer, visible);
+            if (previous == visible) return;
+            PlayManualSound("keychain", 9);
+            PlayManualSound(visible ? "insert" : "remove", 5);
+        }
+
         /// <summary>ファイル選択ダイアログを開く。</summary>
         private void SelectFile()
         {
@@ -268,6 +462,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             patternEditor.PatternsChanged += (_, _) =>
             {
                 if (document == null) return;
+                if (IsServerMode) { ApplySnapshot(client.State.Snapshot, false); return; }
                 foreach (var layer in document.Layers)
                     if (windowTexts.TryGetValue(layer.InternalId, out string text)) document.SetNumberWindowText(layer, text);
                     else if (document.GetState(layer).NumberWindow == NumberWindowPattern.Digits)
@@ -284,14 +479,18 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 string fullPath = Path.GetFullPath(path);
                 var loadedDocument = new SvgPanelLoader().Load(fullPath);
+                ReleasePanelButton();
                 document = loadedDocument;
+                controller = new SvgPanelController(document);
+                controller.SoundRequested += PlayOperationSound;
                 windowTexts.Clear();
                 currentPath = fullPath;
                 reload.IsEnabled = true;
                 image.SetDocument(document);
                 layers.ItemsSource = document.Layers;
                 layers.SelectedIndex = document.Layers.Count > 1 ? 1 : 0;
-                messages.Text = string.Join(Environment.NewLine, document.Messages);
+                messages.Text = string.Join(Environment.NewLine, document.Messages.Concat(controller.Messages));
+                if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
                 Title = "SVG動作検証 - " + Path.GetFileName(path);
@@ -317,14 +516,14 @@ namespace Tatehama_Interlocking_Panel.Svg
                 foreach (int angle in new[] { -35, 0, 35 })
                 {
                     var button = new Button { Content = (angle == -35 ? "L" : angle == 0 ? "N" : "R") + " " + angle + "°", Margin = new Thickness(2), Padding = new Thickness(4) };
-                    button.Click += (_, _) => { document.SetAngle(layer, label, angle); UpdateState(layer); };
+                    button.Click += (_, _) => { SetManualAngle(layer, label, angle); UpdateState(layer); };
                     row.Children.Add(button);
                 }
                 controls.Children.Add(row);
             }
             var state = document.GetState(layer);
-            if (operations.Any(p => p.Label == "KeyLever_Key")) AddToggle("キー表示", state.KeyVisible, value => document.SetKeyVisible(layer, value), layer);
-            if (operations.Any(p => p.Label == "Button")) AddToggle("ボタン押下", state.ButtonPressed, value => document.SetButtonPressed(layer, value), layer);
+            if (operations.Any(p => p.Label == "KeyLever_Key")) AddToggle("キー表示", state.KeyVisible, value => SetManualKeyVisible(layer, value), layer);
+            if (operations.Any(p => p.Label == "Button")) AddToggle("ボタン押下", state.ButtonPressed, value => SetManualButton(layer, value), layer);
             foreach (var label in new[] { "TrackLight", "OtherLight" }.Where(label => operations.Any(p => p.Label == label)))
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };

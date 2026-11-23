@@ -73,6 +73,36 @@ public sealed class ReceiveState
         Changed?.Invoke(snapshot);
     }
 
+    /// <summary>操作応答の一設備だけを統合し、同じ配列の他設備を保持する。</summary>
+    public void AcceptOperationResponse(PanelOperation operation, JsonElement response)
+    {
+        if (response.ValueKind != JsonValueKind.Object) return;
+        string? name = null;
+        foreach (var property in response.EnumerateObject())
+            if (property.Name.Equals("Name", StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String)
+                name = property.Value.GetString();
+        if (name != operation.Name) return;
+        ReceiveSnapshot snapshot;
+        lock (_sync)
+        {
+            var items = new List<JsonElement>();
+            if (_properties.TryGetValue(operation.Collection, out var existing) && existing.ValueKind == JsonValueKind.Array)
+                foreach (var item in existing.EnumerateArray())
+                {
+                    bool replaced = false;
+                    if (item.ValueKind == JsonValueKind.Object)
+                        foreach (var property in item.EnumerateObject())
+                            if (property.Name.Equals("Name", StringComparison.OrdinalIgnoreCase) && property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() == name)
+                                replaced = true;
+                    if (!replaced) items.Add(item);
+                }
+            items.Add(response.Clone());
+            _properties[operation.Collection] = JsonSerializer.SerializeToElement(items);
+            snapshot = CreateSnapshot();
+        }
+        Changed?.Invoke(snapshot);
+    }
+
     /// <summary>ロックを取得した呼び出し元へ不変の値を返す。</summary>
     private ReceiveSnapshot CreateSnapshot() => new(JsonSerializer.SerializeToElement(_properties), _signals, _dataCount, _signalCount);
 }
