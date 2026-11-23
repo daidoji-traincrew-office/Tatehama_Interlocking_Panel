@@ -23,8 +23,9 @@ namespace Tatehama_Interlocking_Panel.Svg
     /// <summary>SVGで配置された8桁の5×7ドットを操作する。</summary>
     internal sealed class SvgNumberWindowDisplay
     {
-        private readonly List<(GeometryDrawing Drawing, Brush Lit, int Digit, int Row, int Column)> dots = new();
-        private static readonly Brush Unlit = new SolidColorBrush(Color.FromRgb(0x26, 0x26, 0x26));
+        private readonly List<(GeometryDrawing Drawing, int Digit, int Row, int Column)> dots = new();
+        private static readonly Brush Lit = new SolidColorBrush(Color.FromRgb(230, 92, 36));
+        private static readonly Brush Unlit = new SolidColorBrush(Color.FromRgb(100, 74, 67));
         private static readonly string[][] Numerals =
         {
             new[] { "01110", "10001", "10011", "10101", "11001", "10001", "01110" },
@@ -37,7 +38,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             new[] { "11111", "00001", "00010", "00100", "01000", "01000", "01000" }
         };
 
-        /// <summary>ラベルからドットを対応付け、点灯色を記録して消灯する。</summary>
+        /// <summary>ラベルからドットを対応付け、共通色で消灯する。</summary>
         internal SvgNumberWindowDisplay(SvgPart window)
         {
             var positions = new HashSet<string>(StringComparer.Ordinal);
@@ -51,7 +52,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 int column = int.Parse(match.Groups[3].Value);
                 var drawings = GeometryDrawings(part.Drawing).Where(d => d.Brush != null).ToList();
                 if (drawings.Count == 0) throw new InvalidDataException($"ドットの描画がありません [{part.Label}]");
-                foreach (var drawing in drawings) dots.Add((drawing, drawing.Brush, digit, row, column));
+                foreach (var drawing in drawings) dots.Add((drawing, digit, row, column));
             }
             if (positions.Count != 280) throw new InvalidDataException($"NumberWindowのドットラベルは280個必要です [{window.Id}] 現在{positions.Count}個");
             SetPattern(new bool[8, 7, 5]);
@@ -61,7 +62,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         internal void SetPattern(bool[,,] pattern)
         {
             Validate(pattern);
-            foreach (var dot in dots) dot.Drawing.Brush = pattern[dot.Digit, dot.Row, dot.Column] ? dot.Lit : Unlit;
+            foreach (var dot in dots) dot.Drawing.Brush = pattern[dot.Digit, dot.Row, dot.Column] ? Lit : Unlit;
         }
 
         /// <summary>配列の軸とサイズを検証する。</summary>
