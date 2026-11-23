@@ -140,6 +140,14 @@ namespace Tatehama_Interlocking_Panel.Svg
                     document.SetLight(layer, "OtherLight", connected ? 0 : 3);
         }
 
+        /// <summary>確認済みの操作対象について、サーバー状態を受信済みか判定する。</summary>
+        public bool HasReceivedOperation(SvgPart layer)
+        {
+            string name = layer?.Label ?? "";
+            return (levers.Contains(name) && values.ContainsKey("PhysicalLevers/" + name))
+                || (buttons.Contains(name) && values.ContainsKey("PhysicalButtons/" + name));
+        }
+
         /// <summary>確認済み設備の操作を作る。てこの未受信・無効状態と可動域外は操作しない。</summary>
         public PanelOperation CreateOperation(SvgPart layer, bool rightClick, bool shift, bool release = false)
         {

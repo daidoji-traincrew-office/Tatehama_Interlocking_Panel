@@ -197,6 +197,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void ApplySnapshot(ReceiveSnapshot snapshot, bool playSounds)
         {
             controller?.Apply(snapshot, playSounds);
+            if (pressedLayer != null && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
+            {
+                pressedLayer = null;
+                if (image.IsMouseCaptured) image.ReleaseMouseCapture();
+            }
             controller?.UpdateConnection(client.IsConnected);
             if (layers.SelectedItem is SvgPart layer) UpdateState(layer);
         }
@@ -210,9 +215,8 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (layer == null) return;
             layers.SelectedItem = layer;
             bool right = e.ChangedButton == MouseButton.Right;
-            if (IsServerMode)
+            if (IsServerMode && client.IsConnected && controller.HasReceivedOperation(layer))
             {
-                if (!client.IsConnected) return;
                 var operation = controller.CreateOperation(layer, right, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 if (operation == null) return;
                 if (operation.Collection == "PhysicalButtons")
