@@ -69,6 +69,8 @@ namespace Tatehama_Interlocking_Panel.Svg
     {
         /// <summary>操作対象とするラベルの一覧。</summary>
         public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "NumberWindow" };
+        private static readonly Brush[] TrackLightBrushes = { CreateLightBrush("#42484B"), CreateLightBrush("#DBFAB1"), CreateLightBrush("#FF8C8C") };
+        private static readonly Brush[] OtherLightBrushes = { TrackLightBrushes[0], CreateLightBrush("#9CFA4E"), CreateLightBrush("#FEC9B1"), TrackLightBrushes[2] };
         private readonly Dictionary<SvgPart, SvgLayerState> states = new Dictionary<SvgPart, SvgLayerState>();
         private readonly Dictionary<SvgPart, List<SvgPart>> operations = new Dictionary<SvgPart, List<SvgPart>>();
         private readonly Dictionary<SvgPart, SvgNumberWindowDisplay> numberWindows = new();
@@ -138,7 +140,8 @@ namespace Tatehama_Interlocking_Panel.Svg
             foreach (var part in GetOperations(layer).Where(p => p.Label == "KeyLever_Key"))
                 if (part.Drawing is DrawingGroup group)
                 {
-                    group.Opacity = visible ? part.InitialOpacity : 0;
+                    double opacity = visible ? part.InitialOpacity : 0;
+                    if (group.Opacity != opacity) group.Opacity = opacity;
                     part.Visible = visible;
                 }
         }
@@ -153,14 +156,14 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>表示灯の塗りを変更する。線の塗りは保持する。</summary>
         public void SetLight(SvgPart layer, string label, int value)
         {
-            string[] colors;
-            if (label == "TrackLight") colors = new[] { "#42484B", "#DBFAB1", "#FF8C8C" };
-            else if (label == "OtherLight") colors = new[] { "#42484B", "#9CFA4E", "#FEC9B1", "#FF8C8C" };
+            Brush[] brushes;
+            if (label == "TrackLight") brushes = TrackLightBrushes;
+            else if (label == "OtherLight") brushes = OtherLightBrushes;
             else throw new ArgumentException("表示灯のラベルではありません。", nameof(label));
-            if (value < -1 || value >= colors.Length) throw new ArgumentOutOfRangeException(nameof(value));
+            if (value < -1 || value >= brushes.Length) throw new ArgumentOutOfRangeException(nameof(value));
             if (label == "TrackLight") states[layer].TrackLight = value;
             else states[layer].OtherLight = value;
-            Brush brush = value < 0 ? null : new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[value]));
+            Brush brush = value < 0 ? null : brushes[value];
             foreach (var part in GetOperations(layer).Where(p => p.Label == label)) Paint(part.Drawing, brush);
         }
 
@@ -213,7 +216,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                     inverse.Invert();
                     matrix.Append(inverse);
                 }
-                group.Transform = new MatrixTransform(matrix);
+                if ((group.Transform?.Value ?? Matrix.Identity) != matrix) group.Transform = new MatrixTransform(matrix);
             }
         }
 
@@ -226,6 +229,14 @@ namespace Tatehama_Interlocking_Panel.Svg
             else if (drawing is GlyphRunDrawing glyph) initialFills[drawing] = glyph.ForegroundBrush;
         }
 
+        /// <summary>表示灯の固定色をスレッド間で共有できるブラシにする。</summary>
+        private static Brush CreateLightBrush(string color)
+        {
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
+            brush.Freeze();
+            return brush;
+        }
+
         /// <summary>元々塗りのあるベクター要素の色を更新する。</summary>
         private void Paint(Drawing drawing, Brush brush)
         {
@@ -236,8 +247,9 @@ namespace Tatehama_Interlocking_Panel.Svg
             }
             else if (drawing != null && initialFills.TryGetValue(drawing, out var initial) && initial != null)
             {
-                if (drawing is GeometryDrawing geometry) geometry.Brush = brush ?? initial;
-                else if (drawing is GlyphRunDrawing glyph) glyph.ForegroundBrush = brush ?? initial;
+                Brush fill = brush ?? initial;
+                if (drawing is GeometryDrawing geometry && !ReferenceEquals(geometry.Brush, fill)) geometry.Brush = fill;
+                else if (drawing is GlyphRunDrawing glyph && !ReferenceEquals(glyph.ForegroundBrush, fill)) glyph.ForegroundBrush = fill;
             }
         }
     }

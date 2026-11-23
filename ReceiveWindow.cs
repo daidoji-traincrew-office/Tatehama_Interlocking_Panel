@@ -47,6 +47,9 @@ public sealed class ReceiveWindow : Window
         buttons.Children.Add(_connect);
         buttons.Children.Add(_disconnect);
         buttons.Children.Add(_status);
+        var refresh = new Button { Content = "受信データを更新", Margin = new Thickness(4) };
+        refresh.Click += (sender, args) => RefreshSnapshot();
+        buttons.Children.Add(refresh);
         header.Children.Add(buttons);
         header.Children.Add(_counts);
         root.Children.Add(header);
@@ -60,9 +63,8 @@ public sealed class ReceiveWindow : Window
         _disconnect.Click += OnDisconnect;
         _client.StatusChanged += OnStatusChanged;
         _client.RunningChanged += OnRunningChanged;
-        _client.State.Changed += OnReceived;
         Closing += OnClosing;
-        OnReceived(_client.State.Snapshot);
+        RefreshSnapshot();
     }
 
     /// <summary>整形した受信データを表示する読み取り専用欄。</summary>
@@ -125,18 +127,15 @@ public sealed class ReceiveWindow : Window
         });
     }
 
-    /// <summary>各受信のスナップショットをUIスレッドで表示する。</summary>
-    private void OnReceived(ReceiveSnapshot snapshot)
+    /// <summary>画面を開いたときと更新操作時にだけ受信データを表示する。</summary>
+    private void RefreshSnapshot()
     {
         if (_closing) return;
-        Dispatcher.BeginInvoke(() =>
-        {
-            snapshot = _client.State.Snapshot;
-            var options = new JsonSerializerOptions { WriteIndented = true };
-            _data.Text = JsonSerializer.Serialize(snapshot.Data, options);
-            _signals.Text = JsonSerializer.Serialize(snapshot.Signals, options);
-            _counts.Text = $"設備データ {snapshot.DataCount} 回 / 信号データ {snapshot.SignalCount} 回";
-        });
+        var snapshot = _client.State.Snapshot;
+        var options = new JsonSerializerOptions { WriteIndented = true };
+        _data.Text = JsonSerializer.Serialize(snapshot.Data, options);
+        _signals.Text = JsonSerializer.Serialize(snapshot.Signals, options);
+        _counts.Text = $"表示時点の設備データ {snapshot.DataCount} 回 / 信号データ {snapshot.SignalCount} 回（手動更新）";
     }
 
     /// <summary>通信と認証ホストの終了を待ってから画面を閉じる。</summary>
@@ -149,7 +148,6 @@ public sealed class ReceiveWindow : Window
         IsEnabled = false;
         _client.StatusChanged -= OnStatusChanged;
         _client.RunningChanged -= OnRunningChanged;
-        _client.State.Changed -= OnReceived;
         if (_ownsClient) await _client.DisposeAsync();
         _closed = true;
         Close();

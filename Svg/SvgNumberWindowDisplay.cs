@@ -50,7 +50,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         internal void SetPattern(bool[,,] pattern)
         {
             Validate(pattern);
-            foreach (var dot in dots) dot.Drawing.Brush = pattern[dot.Digit, dot.Row, dot.Column] ? Lit : Unlit;
+            foreach (var dot in dots)
+            {
+                Brush brush = pattern[dot.Digit, dot.Row, dot.Column] ? Lit : Unlit;
+                if (!ReferenceEquals(dot.Drawing.Brush, brush)) dot.Drawing.Brush = brush;
+            }
         }
 
         /// <summary>配列の軸とサイズを検証する。</summary>

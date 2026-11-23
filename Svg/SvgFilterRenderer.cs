@@ -12,16 +12,21 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly DrawingGroup root;
         private readonly Dictionary<Drawing, SvgFilterDefinition> filters;
         private readonly Dictionary<Drawing, ImageDrawing> cache = new Dictionary<Drawing, ImageDrawing>();
+        private readonly Dictionary<Drawing, double> cacheDensities = new Dictionary<Drawing, double>();
         private readonly HashSet<Drawing> filteredAncestors = new HashSet<Drawing>();
         private double lastScale;
 
-        /// <summary>元の描画が変更されたら局所画像を作り直す。</summary>
+        /// <summary>変更されたフィルター対象の局所画像だけを作り直す。</summary>
         internal SvgFilterRenderer(DrawingGroup root, Dictionary<Drawing, SvgFilterDefinition> filters)
         {
             this.root = root;
             this.filters = filters;
             FindFiltered(root);
-            root.Changed += (sender, args) => cache.Clear();
+            foreach (var drawing in filters.Keys)
+            {
+                var target = drawing;
+                target.Changed += (sender, args) => cache.Remove(target);
+            }
         }
 
         /// <summary>子孫にfilterを持つ描画だけを再帰描画の対象へ登録する。</summary>
@@ -132,7 +137,8 @@ namespace Tatehama_Interlocking_Panel.Svg
             inverse.Invert();
             Matrix contentMatrix = current;
             contentMatrix.Append(inverse);
-            if (!cache.TryGetValue(drawing, out var image))
+            double density = Math.Max(0.05, scale * MatrixScale(basis));
+            if (!cache.TryGetValue(drawing, out var image) || cacheDensities[drawing] != density)
             {
                 Rect box = Rect.Empty;
                 if (group != null)
@@ -141,7 +147,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (box.IsEmpty || box.Width <= 0 || box.Height <= 0) return;
                 Rect region = filter.Region(box);
                 if (region.IsEmpty) return;
-                double density = Math.Max(0.05, scale * MatrixScale(basis));
+                double requestedDensity = density;
                 // 巨大な入力でも局所画像のメモリーを上限内へ収める。
                 density = Math.Min(density, Math.Min(2048 / Math.Max(region.Width, region.Height), Math.Sqrt(2000000 / (region.Width * region.Height))));
                 int width = Math.Max(1, (int)Math.Ceiling(region.Width * density));
@@ -170,6 +176,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 image = new ImageDrawing(SvgFilterPixels.Apply(bitmap, filter, box, region, sx, sy), region);
                 image.Freeze();
                 cache[drawing] = image;
+                cacheDensities[drawing] = requestedDensity;
             }
             context.PushTransform(new MatrixTransform(basis));
             int pushes = 1;
