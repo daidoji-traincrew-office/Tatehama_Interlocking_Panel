@@ -129,7 +129,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (!name.StartsWith("浜園", StringComparison.Ordinal) || snapshot.Signals.ValueKind != JsonValueKind.Array) return;
             foreach (var signal in snapshot.Signals.EnumerateArray())
                 if (Text(signal, "Name") == name)
-                    document.SetLight(layer, "OtherLight", Integer(signal, "Phase") > 1 ? (name.Contains("入換", StringComparison.Ordinal) ? 2 : 1) : 0);
+                    document.SetLight(layer, "OtherLight", Integer(signal, "Phase") > 1 ? (name.Contains("入換", StringComparison.Ordinal) ? 4 : 1) : 0);
         }
 
         /// <summary>現在の実接続状態を通信異常表示灯へ反映する。</summary>

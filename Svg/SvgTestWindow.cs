@@ -532,7 +532,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
                 row.Children.Add(new TextBlock { Text = label, Width = 130, VerticalAlignment = VerticalAlignment.Center });
-                var combo = new ComboBox { Width = 145, ItemsSource = label == "TrackLight" ? new[] { "初期色", "消灯", "鎖錠", "在線" } : new[] { "初期色", "消灯", "信号・定位", "反位", "故障" }, SelectedIndex = (label == "TrackLight" ? state.TrackLight : state.OtherLight) + 1 };
+                var combo = new ComboBox { Width = 145, ItemsSource = label == "TrackLight" ? new[] { "初期色", "消灯", "鎖錠", "在線" } : new[] { "初期色", "消灯", "本線信号・定位", "反位", "故障", "入換信号" }, SelectedIndex = (label == "TrackLight" ? state.TrackLight : state.OtherLight) + 1 };
                 combo.SelectionChanged += (_, _) => { document.SetLight(layer, label, combo.SelectedIndex - 1); UpdateState(layer); };
                 row.Children.Add(combo);
                 controls.Children.Add(row);
@@ -580,7 +580,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private static string LightName(int value, bool other)
         {
             if (value < 0) return "初期色";
-            return (other ? new[] { "消灯", "信号・定位", "反位", "故障" } : new[] { "消灯", "鎖錠", "在線" })[value];
+            return (other ? new[] { "消灯", "本線信号・定位", "反位", "故障", "入換信号" } : new[] { "消灯", "鎖錠", "在線" })[value];
         }
 
         /// <summary>現在の操作状態を表示する。</summary>
