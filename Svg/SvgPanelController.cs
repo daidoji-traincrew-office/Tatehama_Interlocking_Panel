@@ -168,7 +168,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             string name = Text(current, "Name");
             if (collection == "PhysicalLevers" && levers.Contains(name) && Integer(previous, "State") != Integer(current, "State")) Sound("switch", 8);
-            if (collection == "PhysicalButtons" && buttons.Contains(name) && (Integer(previous, "IsRaised") != Integer(current, "IsRaised") || Text(previous, "OperatedAt") != Text(current, "OperatedAt")))
+            if (collection == "PhysicalButtons" && buttons.Contains(name) && Integer(previous, "IsRaised") != Integer(current, "IsRaised"))
                 Sound(Integer(current, "IsRaised") == 1 ? "push" : "pull", 12);
         }
 
