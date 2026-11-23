@@ -32,7 +32,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             VerticalContentAlignment = VerticalAlignment.Stretch,
-            Background = new SolidColorBrush(Color.FromRgb(0x4B, 0x64, 0x64))
+            Background = new SolidColorBrush(Color.FromRgb(0xC0, 0xC0, 0xC0))
         };
         private bool isPanning;
         private Point panStart;

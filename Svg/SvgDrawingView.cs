@@ -7,6 +7,7 @@ namespace Tatehama_Interlocking_Panel.Svg
     /// <summary>SVGページの原点と領域を保ってベクター描画する。</summary>
     public sealed class SvgDrawingView : FrameworkElement
     {
+        private readonly Brush pageBackground = new SolidColorBrush(Color.FromRgb(0x4B, 0x64, 0x64));
         private DrawingGroup drawing;
         private Rect bounds;
         private SvgPanelDocument document;
@@ -47,6 +48,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             base.OnRender(drawingContext);
             if (drawing == null || bounds.IsEmpty) return;
             drawingContext.PushClip(new RectangleGeometry(new Rect(0, 0, bounds.Width, bounds.Height)));
+            drawingContext.DrawRectangle(pageBackground, null, new Rect(0, 0, bounds.Width, bounds.Height));
             drawingContext.PushTransform(new TranslateTransform(-bounds.X, -bounds.Y));
             double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
             if (PresentationSource.FromVisual(this)?.RootVisual is Visual root)
