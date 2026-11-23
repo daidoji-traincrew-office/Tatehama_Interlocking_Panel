@@ -59,7 +59,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             var originals = elements.ToDictionary(e => e, e => new { Style = (string)e.Attribute("style") ?? "", Display = (string)e.Attribute("display"), Visibility = (string)e.Attribute("visibility") });
             // WPF標準のパス解析で、閉じたパス以降の相対座標も維持する。
             var drawingSettings = new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = true, EnsureViewboxPosition = false };
-            drawingSettings.Visitors.FontFamilyVisitor = new SvgFontFamilyVisitor();
+            drawingSettings.Visitors.FontFamilyVisitor = new SvgFontFamilyVisitor(drawingSettings);
             var reader = new FileSvgReader(drawingSettings);
             var keys = elements.Where(e => Label(e) == "KeyLever_Key").ToList();
             var keyVisibility = new Dictionary<XElement, bool>();
@@ -81,7 +81,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 key.SetAttributeValue("visibility", "visible");
                 key.SetAttributeValue("style", string.Join(";", originals[key].Style.Split(';').Where(s => !string.IsNullOrWhiteSpace(s) && !s.TrimStart().StartsWith("display:", StringComparison.OrdinalIgnoreCase) && !s.TrimStart().StartsWith("visibility:", StringComparison.OrdinalIgnoreCase)).Concat(new[] { "display:inline!important", "visibility:visible!important" })));
             }
-            var renderingXml = normalizeText ? SvgTextLayout.CreateRenderingDocument(xml, reader.DrawingDocument, messages) : xml;
+            var renderingXml = normalizeText ? SvgTextLayout.CreateRenderingDocument(xml, reader.DrawingDocument, messages, drawingSettings) : xml;
             reader = new FileSvgReader(drawingSettings);
             DrawingGroup drawing;
             using (var input = renderingXml.CreateReader()) drawing = reader.Read(input);

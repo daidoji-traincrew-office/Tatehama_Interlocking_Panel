@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Xml.Linq;
+using System.Windows;
+using System.Windows.Media;
+using SharpVectors.Converters;
+using SharpVectors.Renderers.Texts;
 using SharpVectors.Dom.Svg;
 using SharpVectors.Dom.Css;
 using SharpVectors.Renderers.Wpf;
@@ -27,9 +31,10 @@ namespace Tatehama_Interlocking_Panel.Svg
         }
 
         /// <summary>状態管理用XMLを保持し、文字のスタイルと行ごとの基準位置を展開した描画用コピーを返す。</summary>
-        public static XDocument CreateRenderingDocument(XDocument source, WpfDrawingDocument styledDocument, IList<string> messages)
+        public static XDocument CreateRenderingDocument(XDocument source, WpfDrawingDocument styledDocument, IList<string> messages, WpfDrawingSettings drawingSettings = null)
         {
             var rendering = new XDocument(source);
+            var endAnchoredLines = new List<XElement>();
             foreach (var text in rendering.Descendants().Where(e => e.Name.LocalName == "text" && e.Descendants().Any(s => s.Name.LocalName == "tspan" && s.Parent?.Name.LocalName == "tspan")).ToList())
             {
                 var runs = new List<XElement>();
@@ -62,9 +67,55 @@ namespace Tatehama_Interlocking_Panel.Svg
                     run.Attribute("y")?.Remove();
                     line.Add(run);
                 }
+                foreach (var chunk in group.Elements())
+                {
+                    var first = chunk.Elements().First();
+                    if (!((string)first.Attribute("style")).Split(';').Any(p => p.Trim() == "text-anchor:end!important")) continue;
+                    chunk.SetAttributeValue("style", (string)chunk.Attribute("style") + ";text-anchor:start!important");
+                    foreach (var run in chunk.Elements())
+                        run.SetAttributeValue("style", (string)run.Attribute("style") + ";text-anchor:start!important");
+                    endAnchoredLines.Add(chunk);
+                }
                 text.ReplaceWith(group);
             }
+            AlignLineEnds(rendering, endAnchoredLines, drawingSettings ?? new WpfDrawingSettings { TextAsGeometry = true });
             return rendering;
+        }
+
+        /// <summary>右寄せの行全体を、実際のフォントによる文字送り分だけ左へ配置する。</summary>
+        private static void AlignLineEnds(XDocument rendering, List<XElement> lines, WpfDrawingSettings settings)
+        {
+            if (lines.Count == 0) return;
+            var identified = lines.SelectMany(line => line.DescendantsAndSelf()).ToList();
+            foreach (var element in identified)
+                element.SetAttributeValue("id", "text-layout-" + Guid.NewGuid().ToString("N"));
+            var reader = new FileSvgReader(settings);
+            using (var input = rendering.CreateReader()) reader.Read(input);
+            var context = new WpfDrawingContext(false, settings);
+            foreach (var line in lines)
+            {
+                var text = (SvgTextElement)reader.DrawingDocument.GetSvgById((string)line.Attribute("id"));
+                using (var renderer = new WpfHorzTextRenderer(text, new WpfTextRendering(text)))
+                using (var drawing = new DrawingGroup().Open())
+                {
+                    renderer.Initialize(drawing, context);
+                    var position = new Point();
+                    double initialOffset = 0;
+                    foreach (var run in line.Elements())
+                    {
+                        var span = (SvgTSpanElement)reader.DrawingDocument.GetSvgById((string)run.Attribute("id"));
+                        var placement = WpfTextPlacement.Create(span, position);
+                        position = placement.Location;
+                        if (run == line.Elements().First()) initialOffset = position.X;
+                        string value = string.IsNullOrWhiteSpace(run.Value) ? run.Value : WpfTextRenderer.GetText(span, span.FirstChild).Trim();
+                        placement.UpdatePositions(value);
+                        renderer.RenderText(span, ref position, value, placement.Rotation, placement.HasPositions ? placement : null);
+                    }
+                    double x = text.X.BaseVal.GetItem(0).Value;
+                    line.SetAttributeValue("x", (x - position.X + initialOffset).ToString("R", CultureInfo.InvariantCulture));
+                }
+            }
+            foreach (var element in identified) element.Attribute("id").Remove();
         }
 
         /// <summary>各文字列の継承済み書式を固定し、祖先の配置指定を先頭文字列だけへ引き継ぐ。</summary>
