@@ -42,7 +42,13 @@ namespace Tatehama_Interlocking_Panel.Svg
                 || name == "TH70_W21_N" || name == "TH70_W21_R"
                 || name == "TH70_CTC-FAILURE" || name == "TH70_W-FAILURE" || name == "TH70_PWR-FAILURE"
                 || name == "TH70_CHRNK" || name == "TH70_CHRRK"
-                || name == "TH70_30TEK" || name == "TH70_60TEK" || name == "TH70_CABLE-FAILURE";
+                || name == "TH70_30TEK" || name == "TH70_60TEK" || IsCableFailure(name);
+        }
+
+        /// <summary>駅番号に依存せず通信異常表示のレイヤー名を判定する。</summary>
+        private static bool IsCableFailure(string name)
+        {
+            return name.EndsWith("_CABLE-FAILURE", StringComparison.Ordinal);
         }
 
         /// <summary>旧卓で定義された軌道回路名へ変換する。</summary>
@@ -154,8 +160,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         public void UpdateConnection(bool connected)
         {
             foreach (var layer in document.Layers)
-                if (layer.Label == "TH70_CABLE-FAILURE" && labels[layer].Contains("OtherLight"))
-                    document.SetLight(layer, "OtherLight", connected ? 0 : 3);
+            {
+                if (!IsCableFailure(layer.Label ?? "")) continue;
+                if (labels[layer].Contains("OtherLight")) document.SetLight(layer, "OtherLight", connected ? 0 : 3);
+                if (labels[layer].Contains("AcrylicLight")) document.SetLight(layer, "AcrylicLight", connected ? 0 : 1);
+            }
         }
 
         /// <summary>確認済みの操作対象について、サーバー状態を受信済みか判定する。</summary>
