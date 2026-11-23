@@ -41,6 +41,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 || name.StartsWith("浜園", StringComparison.Ordinal) || name.StartsWith("TH70_TTC_", StringComparison.Ordinal)
                 || name == "TH70_W21_N" || name == "TH70_W21_R"
                 || name == "TH70_CTC-FAILURE" || name == "TH70_W-FAILURE" || name == "TH70_PWR-FAILURE"
+                || name == "TH70_CHRNK" || name == "TH70_CHRRK"
                 || name == "TH70_30TEK" || name == "TH70_60TEK" || name == "TH70_CABLE-FAILURE";
         }
 
@@ -128,11 +129,19 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             if ((name == "TH70_W21_N" || name == "TH70_W21_R") && values.TryGetValue("Points/TH70_W21", out var point))
                 document.SetLight(layer, "OtherLight", Integer(point, "State") == (name.EndsWith("N", StringComparison.Ordinal) ? 0 : 1) ? (name.EndsWith("N", StringComparison.Ordinal) ? 1 : 2) : 0);
-            if (name == "TH70_CTC-FAILURE" || name == "TH70_W-FAILURE" || name == "TH70_PWR-FAILURE" || name == "TH70_30TEK" || name == "TH70_60TEK")
+            if (name == "TH70_CTC-FAILURE" || name == "TH70_W-FAILURE" || name == "TH70_PWR-FAILURE" || name == "TH70_30TEK" || name == "TH70_60TEK" || name == "TH70_CHRNK" || name == "TH70_CHRRK")
             {
                 var lamp = Property(Property(snapshot.Data, "Lamps"), name);
                 if (lamp.ValueKind == JsonValueKind.True || lamp.ValueKind == JsonValueKind.False)
-                    document.SetLight(layer, "OtherLight", lamp.GetBoolean() ? (name.EndsWith("TEK", StringComparison.Ordinal) ? 1 : 3) : 0);
+                {
+                    int onState = name switch
+                    {
+                        "TH70_30TEK" or "TH70_60TEK" or "TH70_CHRNK" => 1,
+                        "TH70_CHRRK" => 2,
+                        _ => 3
+                    };
+                    document.SetLight(layer, "OtherLight", lamp.GetBoolean() ? onState : 0);
+                }
             }
             if (!name.StartsWith("浜園", StringComparison.Ordinal) || snapshot.Signals.ValueKind != JsonValueKind.Array) return;
             foreach (var signal in snapshot.Signals.EnumerateArray())
