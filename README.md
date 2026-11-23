@@ -89,3 +89,14 @@ GaussianBlur / Offset / Flood / Composite / Mergeに対応する。
 検証画面で操作レイヤーを選び、NumberWindowから全消灯・全点灯・市松模様・01234567を選択すると、そのレイヤーの全窓に反映する。
 初期状態は全消灯。LED色はプログラム内の共通固定色で、点灯 `#E65C24`（230,92,36）、消灯 `#644A43`（100,74,67）とする。
 `SvgPanelDocument.SetNumberWindowPattern` は検証パターンのほか、任意の `bool[8,7,5]`（桁・行・列）にも対応する。
+
+## 列番窓の文字パターン編集
+
+「文字パターン編集」から、文字の追加・削除、5×7ドット、未定義文字用パターンを編集する。
+操作レイヤーの「文字表示」で入力した文字列を最大8桁表示する。未定義文字は専用の `Fallback` を使用する。
+編集内容は表示に即時反映し、「保存」でJSONへ保存する。
+初期JSONは実行フォルダーの `NumberWindowCharacters.json`。起動時に読み込み、欠落・破損時は組込初期値を使ってログへ記録する。
+
+JSONの `Characters` は1文字から7行の配列への対応。各行は左から5桁の `0`（消灯）/ `1`（点灯）。
+`Fallback` も同じ7行形式。文字はUnicodeスカラー単位で扱う。
+`SvgPanelDocument.SetNumberWindowText` と `NumberWindowCharacterPatterns` は編集画面から独立して使用できる。

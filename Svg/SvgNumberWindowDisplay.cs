@@ -26,18 +26,6 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly List<(GeometryDrawing Drawing, int Digit, int Row, int Column)> dots = new();
         private static readonly Brush Lit = new SolidColorBrush(Color.FromRgb(230, 92, 36));
         private static readonly Brush Unlit = new SolidColorBrush(Color.FromRgb(100, 74, 67));
-        private static readonly string[][] Numerals =
-        {
-            new[] { "01110", "10001", "10011", "10101", "11001", "10001", "01110" },
-            new[] { "00100", "01100", "00100", "00100", "00100", "00100", "01110" },
-            new[] { "01110", "10001", "00001", "00010", "00100", "01000", "11111" },
-            new[] { "11110", "00001", "00001", "01110", "00001", "00001", "11110" },
-            new[] { "00010", "00110", "01010", "10010", "11111", "00010", "00010" },
-            new[] { "11111", "10000", "10000", "11110", "00001", "00001", "11110" },
-            new[] { "01110", "10000", "10000", "11110", "10001", "10001", "01110" },
-            new[] { "11111", "00001", "00010", "00100", "01000", "01000", "01000" }
-        };
-
         /// <summary>ラベルからドットを対応付け、共通色で消灯する。</summary>
         internal SvgNumberWindowDisplay(SvgPart window)
         {
@@ -77,6 +65,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         internal static bool[,,] CreatePattern(NumberWindowPattern pattern)
         {
             if (!Enum.IsDefined(pattern)) throw new ArgumentOutOfRangeException(nameof(pattern));
+            if (pattern == NumberWindowPattern.Digits) return NumberWindowCharacterPatterns.Default.CreatePattern("01234567");
             var result = new bool[8, 7, 5];
             for (int digit = 0; digit < 8; digit++)
                 for (int row = 0; row < 7; row++)
@@ -85,7 +74,6 @@ namespace Tatehama_Interlocking_Panel.Svg
                         {
                             NumberWindowPattern.On => true,
                             NumberWindowPattern.Checkerboard => (digit + row + column) % 2 == 0,
-                            NumberWindowPattern.Digits => Numerals[digit][row][column] == '1',
                             _ => false
                         };
             return result;

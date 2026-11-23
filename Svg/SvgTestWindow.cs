@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows;
@@ -38,6 +38,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         private SvgPanelDocument document;
         private string currentPath;
         private ReceiveWindow receiver;
+        private NumberWindowPatternEditorWindow patternEditor;
+        private readonly System.Collections.Generic.Dictionary<string, string> windowTexts = new();
 
         /// <summary>任意の初期SVGパスを指定して検証画面を作る。</summary>
         public SvgTestWindow(string initialPath = null)
@@ -53,6 +55,9 @@ namespace Tatehama_Interlocking_Panel.Svg
             toolbar.Children.Add(open);
             reload.Click += (_, _) => LoadFile(currentPath);
             toolbar.Children.Add(reload);
+            var editPatterns = new Button { Content = "文字パターン編集", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
+            editPatterns.Click += (_, _) => OpenPatternEditor();
+            toolbar.Children.Add(editPatterns);
             var receive = new Button { Content = "通信受信検証", Margin = new Thickness(4), Padding = new Thickness(8, 4, 8, 4) };
             receive.Click += (_, _) =>
             {
@@ -109,7 +114,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             root.Children.Add(viewport);
             Content = root;
             audio.PlaybackFailed += exception => MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
-            Closed += (_, _) => audio.Dispose();
+            Closed += (_, _) => { patternEditor?.Close(); audio.Dispose(); };
             layers.SelectionChanged += (_, _) => ShowLayer();
             if (!string.IsNullOrWhiteSpace(initialPath)) Loaded += (_, _) => LoadFile(initialPath);
         }
@@ -255,6 +260,23 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (dialog.ShowDialog(this) == true) LoadFile(dialog.FileName);
         }
 
+        /// <summary>共用文字パターンの編集画面を開き、表示済みの文字へ編集結果を反映する。</summary>
+        private void OpenPatternEditor()
+        {
+            if (patternEditor != null) { patternEditor.Activate(); return; }
+            patternEditor = new NumberWindowPatternEditorWindow { Owner = this };
+            patternEditor.PatternsChanged += (_, _) =>
+            {
+                if (document == null) return;
+                foreach (var layer in document.Layers)
+                    if (windowTexts.TryGetValue(layer.InternalId, out string text)) document.SetNumberWindowText(layer, text);
+                    else if (document.GetState(layer).NumberWindow == NumberWindowPattern.Digits)
+                        document.SetNumberWindowPattern(layer, NumberWindowPattern.Digits);
+            };
+            patternEditor.Closed += (_, _) => patternEditor = null;
+            patternEditor.Show();
+        }
+
         /// <summary>新しいSVGを読み込み画面全体を更新する。</summary>
         private void LoadFile(string path)
         {
@@ -263,12 +285,15 @@ namespace Tatehama_Interlocking_Panel.Svg
                 string fullPath = Path.GetFullPath(path);
                 var loadedDocument = new SvgPanelLoader().Load(fullPath);
                 document = loadedDocument;
+                windowTexts.Clear();
                 currentPath = fullPath;
                 reload.IsEnabled = true;
                 image.SetDocument(document);
                 layers.ItemsSource = document.Layers;
                 layers.SelectedIndex = document.Layers.Count > 1 ? 1 : 0;
                 messages.Text = string.Join(Environment.NewLine, document.Messages);
+                if (NumberWindowCharacterPatterns.DefaultLoadError != null)
+                    messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
                 Title = "SVG動作検証 - " + Path.GetFileName(path);
                 ResetPlacement();
             }
@@ -318,10 +343,24 @@ namespace Tatehama_Interlocking_Panel.Svg
                 {
                     if (combo.SelectedIndex < 0 || combo.SelectedIndex > 3) return;
                     document.SetNumberWindowPattern(layer, (NumberWindowPattern)combo.SelectedIndex);
+                    windowTexts.Remove(layer.InternalId);
                     UpdateState(layer);
                 };
                 row.Children.Add(combo);
                 controls.Children.Add(row);
+                var textRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
+                var textInput = new TextBox { Width = 190, Text = windowTexts.TryGetValue(layer.InternalId, out string text) ? text : "", Margin = new Thickness(2) };
+                var showText = new Button { Content = "文字表示", Margin = new Thickness(2), Padding = new Thickness(4) };
+                showText.Click += (_, _) =>
+                {
+                    combo.SelectedIndex = -1;
+                    windowTexts[layer.InternalId] = textInput.Text;
+                    document.SetNumberWindowText(layer, textInput.Text);
+                    UpdateState(layer);
+                };
+                textRow.Children.Add(textInput);
+                textRow.Children.Add(showText);
+                controls.Children.Add(textRow);
             }
             UpdateState(layer);
         }

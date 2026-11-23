@@ -179,6 +179,11 @@ namespace Tatehama_Interlocking_Panel.Svg
             states[layer].NumberWindow = null;
         }
 
+        /// <summary>選択レイヤーの全列番窓へ最大8文字を表示する。</summary>
+        public void SetNumberWindowText(SvgPart layer, string text, NumberWindowCharacterPatterns patterns = null)
+        {
+            SetNumberWindowPattern(layer, (patterns ?? NumberWindowCharacterPatterns.Default).CreatePattern(text));
+        }
         /// <summary>所属する最も近いレイヤーを返す。</summary>
         private SvgPart GetLayer(SvgPart part)
         {
