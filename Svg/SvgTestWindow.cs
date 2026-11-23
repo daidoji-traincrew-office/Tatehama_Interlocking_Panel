@@ -231,6 +231,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 var operations = document.GetOperations(layer).ToList();
                 var state = document.GetState(layer);
+                bool keySoundPlayed = false;
                 if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && operations.Any(part => part.Label == "KeyLever_Key"))
                     SetManualKeyVisible(layer, !state.KeyVisible);
                 else foreach (string label in new[] { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key" })
@@ -238,7 +239,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                     if (!operations.Any(part => part.Label == label)) continue;
                     int angle = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
                     int rotationAngle = SvgPanelDocument.GetRotationAngle(label);
-                    SetManualAngle(layer, label, Math.Clamp(angle + (right ? rotationAngle : -rotationAngle), -rotationAngle, rotationAngle));
+                    int targetAngle = Math.Clamp(angle + (right ? rotationAngle : -rotationAngle), -rotationAngle, rotationAngle);
+                    SetManualAngle(layer, label, targetAngle, label == "Lever_Handle" || !keySoundPlayed);
+                    if (label != "Lever_Handle" && angle != targetAngle) keySoundPlayed = true;
                 }
                 if (operations.Any(part => part.Label == "Button") && image.CaptureMouse())
                 {
@@ -424,12 +427,12 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void PlayManualSound(string prefix, int count) => PlayOperationSound($"{prefix}_{Random.Shared.Next(1, count + 1):00}.wav");
 
         /// <summary>手動てこの角度が変わったときに対応する操作音を鳴らす。</summary>
-        private void SetManualAngle(SvgPart layer, string label, int angle)
+        private void SetManualAngle(SvgPart layer, string label, int angle, bool playSound = true)
         {
             var state = document.GetState(layer);
             int previous = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
             document.SetAngle(layer, label, angle);
-            if (previous == angle) return;
+            if (previous == angle || !playSound) return;
             if (label != "Lever_Handle") PlayManualSound("keychain", 9);
             PlayManualSound("switch", 8);
         }
