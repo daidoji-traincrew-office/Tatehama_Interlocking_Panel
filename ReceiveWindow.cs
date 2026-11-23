@@ -150,6 +150,6 @@ public sealed class ReceiveWindow : Window
         _client.RunningChanged -= OnRunningChanged;
         if (_ownsClient) await _client.DisposeAsync();
         _closed = true;
-        Close();
+        _ = Dispatcher.BeginInvoke(new Action(Close));
     }
 }
