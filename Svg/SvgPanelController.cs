@@ -15,6 +15,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly Dictionary<string, JsonElement> values = new();
         private readonly HashSet<string> levers = new() { "TH70_1", "TH70_2", "TH70_3", "TH70_4", "TH70_5", "TH70_11", "TH70_12", "TH70_21" };
         private readonly HashSet<string> buttons = new() { "TH70_TP", "TH70_AP", "TH70_BP", "TH70_SP" };
+        private readonly HashSet<string> keyLevers = new() { "TH70_81" };
         private readonly List<string> messages = new();
 
         /// <summary>未確定の通信名と表示対象を通知する。</summary>
@@ -36,7 +37,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private bool IsMapped(SvgPart layer)
         {
             string name = layer.Label ?? "";
-            return levers.Contains(name) || buttons.Contains(name) || TrackName(name) != null
+            return levers.Contains(name) || keyLevers.Contains(name) || buttons.Contains(name) || TrackName(name) != null
                 || name.StartsWith("浜園", StringComparison.Ordinal) || name.StartsWith("TH70_TTC_", StringComparison.Ordinal)
                 || name == "TH70_W21_N" || name == "TH70_W21_R"
                 || name == "TH70_CTC-FAILURE" || name == "TH70_W-FAILURE" || name == "TH70_PWR-FAILURE"
@@ -79,7 +80,14 @@ namespace Tatehama_Interlocking_Panel.Svg
                 string name = layer.Label ?? "";
                 var operations = labels[layer];
                 if (levers.Contains(name) && values.TryGetValue("PhysicalLevers/" + name, out var lever) && Integer(lever, "State") >= 0 && Integer(lever, "State") <= 2)
-                    document.SetAngle(layer, "Lever_Handle", (Integer(lever, "State") - 1) * 35);
+                    document.SetAngle(layer, "Lever_Handle", (Integer(lever, "State") - 1) * SvgPanelDocument.GetRotationAngle("Lever_Handle"));
+                if (keyLevers.Contains(name) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever) && Integer(keyLever, "State") >= 0 && Integer(keyLever, "State") <= 2)
+                {
+                    int angle = (Integer(keyLever, "State") - 1) * SvgPanelDocument.GetRotationAngle("KeyLever_Handle");
+                    document.SetAngle(layer, "KeyLever_Handle", angle);
+                    document.SetAngle(layer, "KeyLever_Key", angle);
+                    document.SetKeyVisible(layer, Boolean(keyLever, "IsKeyInserted"));
+                }
                 if (buttons.Contains(name) && values.TryGetValue("PhysicalButtons/" + name, out var button))
                     document.SetButtonPressed(layer, Integer(button, "IsRaised") == 1);
                 string trackName = TrackName(name);
@@ -145,6 +153,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             string name = layer?.Label ?? "";
             return (levers.Contains(name) && values.ContainsKey("PhysicalLevers/" + name))
+                || (keyLevers.Contains(name) && values.ContainsKey("PhysicalKeyLevers/" + name))
                 || (buttons.Contains(name) && values.ContainsKey("PhysicalButtons/" + name));
         }
 
@@ -154,6 +163,15 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (layer == null) return null;
             string name = layer.Label ?? "";
             if (buttons.Contains(name)) return PanelOperation.Button(name, !release);
+            if (!release && keyLevers.Contains(name) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever))
+            {
+                int current = Integer(keyLever, "State");
+                if (current < 0 || current > 2) return null;
+                bool inserted = Boolean(keyLever, "IsKeyInserted");
+                if (shift) return PanelOperation.KeyLever(name, current, !inserted);
+                int target = rightClick ? 2 : 0;
+                return inserted && current != target ? PanelOperation.KeyLever(name, target, true) : null;
+            }
             if (release || !levers.Contains(name) || !values.TryGetValue("PhysicalLevers/" + name, out var lever)) return null;
             int currentState = Integer(lever, "State");
             if (currentState < 0 || currentState > 2) return null;
@@ -170,6 +188,14 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (collection == "PhysicalLevers" && levers.Contains(name) && Integer(previous, "State") != Integer(current, "State")) Sound("switch", 8);
             if (collection == "PhysicalButtons" && buttons.Contains(name) && Integer(previous, "IsRaised") != Integer(current, "IsRaised"))
                 Sound(Integer(current, "IsRaised") == 1 ? "push" : "pull", 12);
+            if (collection == "PhysicalKeyLevers" && keyLevers.Contains(name))
+            {
+                bool visibilityChanged = Boolean(previous, "IsKeyInserted") != Boolean(current, "IsKeyInserted");
+                bool angleChanged = Integer(previous, "State") != Integer(current, "State");
+                if (visibilityChanged || angleChanged) Sound("keychain", 9);
+                if (visibilityChanged) Sound(Boolean(current, "IsKeyInserted") ? "insert" : "remove", 5);
+                else if (angleChanged) Sound("switch", 8);
+            }
         }
 
         /// <summary>従来と同じ候補の中から操作音を選ぶ。</summary>

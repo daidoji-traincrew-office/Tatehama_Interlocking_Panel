@@ -118,10 +118,19 @@ namespace Tatehama_Interlocking_Panel.Svg
                 numberWindows.Add(window, new SvgNumberWindowDisplay(window));
         }
 
+        /// <summary>動作ラベルごとの片側回転角度を取得する。</summary>
+        public static int GetRotationAngle(string label) => label switch
+        {
+            "Lever_Handle" => 35,
+            "KeyLever_Handle" or "KeyLever_Key" => 45,
+            _ => throw new ArgumentException("回転対象のラベルではありません。", nameof(label))
+        };
+
         /// <summary>レバー角度を初期姿勢から設定する。</summary>
         public void SetAngle(SvgPart layer, string label, int angle)
         {
-            if (angle != -35 && angle != 0 && angle != 35) throw new ArgumentOutOfRangeException(nameof(angle));
+            int rotationAngle = GetRotationAngle(label);
+            if (angle != -rotationAngle && angle != 0 && angle != rotationAngle) throw new ArgumentOutOfRangeException(nameof(angle));
             var state = states[layer];
             switch (label)
             {

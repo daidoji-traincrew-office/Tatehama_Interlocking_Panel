@@ -237,7 +237,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 {
                     if (!operations.Any(part => part.Label == label)) continue;
                     int angle = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
-                    SetManualAngle(layer, label, Math.Clamp(angle + (right ? 35 : -35), -35, 35));
+                    int rotationAngle = SvgPanelDocument.GetRotationAngle(label);
+                    SetManualAngle(layer, label, Math.Clamp(angle + (right ? rotationAngle : -rotationAngle), -rotationAngle, rotationAngle));
                 }
                 if (operations.Any(part => part.Label == "Button") && image.CaptureMouse())
                 {
@@ -517,9 +518,10 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
                 row.Children.Add(new TextBlock { Text = label, Width = 130, VerticalAlignment = VerticalAlignment.Center });
-                foreach (int angle in new[] { -35, 0, 35 })
+                int rotationAngle = SvgPanelDocument.GetRotationAngle(label);
+                foreach (int angle in new[] { -rotationAngle, 0, rotationAngle })
                 {
-                    var button = new Button { Content = (angle == -35 ? "L" : angle == 0 ? "N" : "R") + " " + angle + "°", Margin = new Thickness(2), Padding = new Thickness(4) };
+                    var button = new Button { Content = (angle < 0 ? "L" : angle == 0 ? "N" : "R") + " " + angle + "°", Margin = new Thickness(2), Padding = new Thickness(4) };
                     button.Click += (_, _) => { SetManualAngle(layer, label, angle); UpdateState(layer); };
                     row.Children.Add(button);
                 }
