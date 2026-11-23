@@ -57,7 +57,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (!ids.Add(id)) throw new InvalidDataException($"IDが重複しています [{id}]");
             }
             var originals = elements.ToDictionary(e => e, e => new { Style = (string)e.Attribute("style") ?? "", Display = (string)e.Attribute("display"), Visibility = (string)e.Attribute("visibility") });
-            var drawingSettings = new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = false, EnsureViewboxPosition = false };
+            // WPF標準のパス解析で、閉じたパス以降の相対座標も維持する。
+            var drawingSettings = new WpfDrawingSettings { IncludeRuntime = true, TextAsGeometry = true, OptimizePath = true, EnsureViewboxPosition = false };
             drawingSettings.Visitors.FontFamilyVisitor = new SvgFontFamilyVisitor();
             var reader = new FileSvgReader(drawingSettings);
             var keys = elements.Where(e => Label(e) == "KeyLever_Key").ToList();
