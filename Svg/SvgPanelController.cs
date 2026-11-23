@@ -136,8 +136,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 {
                     int onState = name switch
                     {
-                        "TH70_30TEK" or "TH70_60TEK" or "TH70_CHRNK" => 1,
-                        "TH70_CHRRK" => 2,
+                        "TH70_30TEK" or "TH70_60TEK" or "TH70_CHRRK" => 1,
+                        "TH70_CHRNK" => 2,
                         _ => 3
                     };
                     document.SetLight(layer, "OtherLight", lamp.GetBoolean() ? onState : 0);
