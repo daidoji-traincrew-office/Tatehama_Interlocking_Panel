@@ -9,6 +9,7 @@ namespace Tatehama_Interlocking_Panel.Svg
     {
         private readonly SvgPanelDocument document;
         private readonly Dictionary<Drawing, SvgPart> owners = new();
+        private readonly Dictionary<DrawingGroup, Rect> numberWindows = new();
 
         /// <summary>描画に対応する最も近いSVGレイヤーを記録する。</summary>
         public SvgLayerHitTest(SvgPanelDocument document)
@@ -17,6 +18,12 @@ namespace Tatehama_Interlocking_Panel.Svg
             foreach (var part in document.Parts)
             {
                 if (part.Drawing == null) continue;
+                if (part.Label == "NumberWindow" && part.Drawing is DrawingGroup window)
+                {
+                    var bounds = Rect.Empty;
+                    foreach (var child in window.Children) bounds.Union(child.Bounds);
+                    numberWindows[window] = bounds;
+                }
                 for (var parent = part; parent != null; parent = parent.Parent)
                     if (parent.IsLayer)
                     {
@@ -48,6 +55,12 @@ namespace Tatehama_Interlocking_Panel.Svg
                     point = inverse.Transform(point);
                 }
                 if (group.ClipGeometry != null && !group.ClipGeometry.FillContains(point)) return null;
+                // 列番窓はドット間の余白も含め、部品全体で所属レイヤーを選択する。
+                if (numberWindows.TryGetValue(group, out var windowBounds) && windowBounds.Contains(point))
+                {
+                    hit = true;
+                    return owner;
+                }
                 for (int index = group.Children.Count - 1; index >= 0; index--)
                 {
                     var result = Hit(group.Children[index], point, owner, out hit);
