@@ -58,6 +58,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         public bool ButtonPressed { get; internal set; }
         /// <summary>軌道表示灯の操作状態。</summary>
         public int TrackLight { get; internal set; } = -1;
+        /// <summary>アクリル表示灯の操作状態。</summary>
+        public int AcrylicLight { get; internal set; } = -1;
         /// <summary>列番窓の検証パターン。任意配列設定時はnull。</summary>
         public NumberWindowPattern? NumberWindow { get; internal set; } = NumberWindowPattern.Off;
         /// <summary>その他表示灯の操作状態。</summary>
@@ -68,9 +70,11 @@ namespace Tatehama_Interlocking_Panel.Svg
     public sealed class SvgPanelDocument
     {
         /// <summary>操作対象とするラベルの一覧。</summary>
-        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "NumberWindow" };
+        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "AcrylicLight", "NumberWindow" };
         private static readonly Brush[] TrackLightBrushes = { CreateLightBrush("#42484B"), CreateLightBrush("#DBFAB1"), CreateLightBrush("#FF8C8C") };
         private static readonly Brush[] OtherLightBrushes = { TrackLightBrushes[0], CreateLightBrush("#9CFA4E"), CreateLightBrush("#FEC9B1"), TrackLightBrushes[2], TrackLightBrushes[1] };
+        private static readonly Brush[] AcrylicRedLightBrushes = { CreateLightBrush("#6E3A3A"), CreateLightBrush("#FF6A5E") };
+        private static readonly Brush[] AcrylicWhiteLightBrushes = { CreateLightBrush("#C4BEB4"), CreateLightBrush("#FFF4CC") };
         private readonly Dictionary<SvgPart, SvgLayerState> states = new Dictionary<SvgPart, SvgLayerState>();
         private readonly Dictionary<SvgPart, List<SvgPart>> operations = new Dictionary<SvgPart, List<SvgPart>>();
         private readonly Dictionary<SvgPart, SvgNumberWindowDisplay> numberWindows = new();
@@ -168,10 +172,17 @@ namespace Tatehama_Interlocking_Panel.Svg
             Brush[] brushes;
             if (label == "TrackLight") brushes = TrackLightBrushes;
             else if (label == "OtherLight") brushes = OtherLightBrushes;
+            else if (label == "AcrylicLight") brushes = AcrylicRedLightBrushes;
             else throw new ArgumentException("表示灯のラベルではありません。", nameof(label));
             if (value < -1 || value >= brushes.Length) throw new ArgumentOutOfRangeException(nameof(value));
             if (label == "TrackLight") states[layer].TrackLight = value;
-            else states[layer].OtherLight = value;
+            else if (label == "OtherLight") states[layer].OtherLight = value;
+            else states[layer].AcrylicLight = value;
+            if (label == "AcrylicLight")
+            {
+                foreach (var part in GetOperations(layer).Where(p => p.Label == label)) PaintAcrylicLight(part.Drawing, value);
+                return;
+            }
             Brush brush = value < 0 ? null : brushes[value];
             foreach (var part in GetOperations(layer).Where(p => p.Label == label)) Paint(part.Drawing, brush);
         }
@@ -244,6 +255,31 @@ namespace Tatehama_Interlocking_Panel.Svg
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(color));
             brush.Freeze();
             return brush;
+        }
+
+        /// <summary>初期色が赤または白のアクリル表示灯だけを個別に切り替える。</summary>
+        private void PaintAcrylicLight(Drawing drawing, int value)
+        {
+            if (drawing is DrawingGroup group)
+            {
+                foreach (var child in group.Children)
+                    if (!layerDrawings.Contains(child)) PaintAcrylicLight(child, value);
+            }
+            else if (drawing != null && initialFills.TryGetValue(drawing, out var initial) && initial is SolidColorBrush color)
+            {
+                Brush[] brushes;
+                if (color.Color == ((SolidColorBrush)AcrylicRedLightBrushes[0]).Color) brushes = AcrylicRedLightBrushes;
+                else if (color.Color == ((SolidColorBrush)AcrylicWhiteLightBrushes[0]).Color) brushes = AcrylicWhiteLightBrushes;
+                else return;
+                Brush fill = value <= 0 ? null : brushes[1];
+                if (fill != null && color.Opacity != 1)
+                {
+                    fill = fill.Clone();
+                    fill.Opacity = color.Opacity;
+                    fill.Freeze();
+                }
+                Paint(drawing, fill);
+            }
         }
 
         /// <summary>元々塗りのあるベクター要素の色を更新する。</summary>

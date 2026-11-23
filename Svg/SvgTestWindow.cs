@@ -533,11 +533,23 @@ namespace Tatehama_Interlocking_Panel.Svg
             var state = document.GetState(layer);
             if (operations.Any(p => p.Label == "KeyLever_Key")) AddToggle("キー表示", state.KeyVisible, value => SetManualKeyVisible(layer, value), layer);
             if (operations.Any(p => p.Label == "Button")) AddToggle("ボタン押下", state.ButtonPressed, value => SetManualButton(layer, value), layer);
-            foreach (var label in new[] { "TrackLight", "OtherLight" }.Where(label => operations.Any(p => p.Label == label)))
+            foreach (var label in new[] { "TrackLight", "OtherLight", "AcrylicLight" }.Where(label => operations.Any(p => p.Label == label)))
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
                 row.Children.Add(new TextBlock { Text = label, Width = 130, VerticalAlignment = VerticalAlignment.Center });
-                var combo = new ComboBox { Width = 145, ItemsSource = label == "TrackLight" ? new[] { "初期色", "消灯", "鎖錠", "在線" } : new[] { "初期色", "消灯", "本線信号・定位", "反位", "故障", "入換信号" }, SelectedIndex = (label == "TrackLight" ? state.TrackLight : state.OtherLight) + 1 };
+                string[] lightNames = label switch
+                {
+                    "TrackLight" => new[] { "初期色", "消灯", "鎖錠", "在線" },
+                    "OtherLight" => new[] { "初期色", "消灯", "本線信号・定位", "反位", "故障", "入換信号" },
+                    _ => new[] { "初期色", "消灯", "点灯" }
+                };
+                int lightState = label switch
+                {
+                    "TrackLight" => state.TrackLight,
+                    "OtherLight" => state.OtherLight,
+                    _ => state.AcrylicLight
+                };
+                var combo = new ComboBox { Width = 145, ItemsSource = lightNames, SelectedIndex = lightState + 1 };
                 combo.SelectionChanged += (_, _) => { document.SetLight(layer, label, combo.SelectedIndex - 1); UpdateState(layer); };
                 row.Children.Add(combo);
                 controls.Children.Add(row);
@@ -592,7 +604,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateState(SvgPart layer)
         {
             var state = document.GetState(layer);
-            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\nNumberWindow {state.NumberWindow?.ToString() ?? "任意パターン"}\n入れ子の変形は外側優先。詳細はログ参照。";
+            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\nAcrylicLight {(state.AcrylicLight < 0 ? "初期色" : state.AcrylicLight == 0 ? "消灯" : "点灯")}\nNumberWindow {state.NumberWindow?.ToString() ?? "任意パターン"}\n入れ子の変形は外側優先。詳細はログ参照。";
         }
     }
 }
