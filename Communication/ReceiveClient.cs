@@ -30,6 +30,15 @@ public sealed class ReceiveClient : IAsyncDisposable
     /// <summary>認証開始から通信終了までのセッション実行状態を通知する。</summary>
     public event Action<bool>? RunningChanged;
 
+    /// <summary>認証の期限切れや失敗により、ブラウザーでの再認証が必要になったことを通知する。</summary>
+    public event Action<string>? ReauthenticationRequired;
+
+    /// <summary>認証開始から通信終了までのセッション実行状態。</summary>
+    public bool IsRunning { get; private set; }
+
+    /// <summary>最後に通知した接続状態。</summary>
+    public string Status { get; private set; } = "切断済み";
+
     /// <summary>操作を送信できる実接続状態。</summary>
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
@@ -50,7 +59,7 @@ public sealed class ReceiveClient : IAsyncDisposable
         }
         catch (Exception)
         {
-            StatusChanged?.Invoke("操作を送信できませんでした");
+            SetStatus("操作を送信できませんでした");
             return false;
         }
         finally { _operations.Release(); }
@@ -75,19 +84,45 @@ public sealed class ReceiveClient : IAsyncDisposable
             }
             _cancellation?.Dispose();
             _cancellation = new CancellationTokenSource();
-            RunningChanged?.Invoke(true);
+            SetRunning(true);
             _worker = RunAsync(server, _cancellation.Token);
         }
         finally { _lifecycle.Release(); }
     }
 
-    /// <summary>認証後、一回ずつ接続を生成して再接続を直列化する。</summary>
+    /// <summary>初回認証中の一時的な通信失敗も、新しい認証セッションで再試行する。</summary>
     private async Task RunAsync(Uri server, CancellationToken cancellationToken)
     {
         try
         {
+            while (true)
+            {
+                try
+                {
+                    await RunSessionAsync(server, cancellationToken);
+                    return;
+                }
+                catch (Exception exception) when (IsTemporaryAuthenticationFailure(exception))
+                {
+                    SetStatus("認証サーバーと通信できません。再接続待機中");
+                }
+                await Task.Delay(500, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            SetStatus("切断済み");
+        }
+        finally { SetRunning(false); }
+    }
+
+    /// <summary>認証後、一回ずつ接続を生成して再接続を直列化する。</summary>
+    private async Task RunSessionAsync(Uri server, CancellationToken cancellationToken)
+    {
+        try
+        {
             await using var authentication = new AuthenticationSession(server);
-            StatusChanged?.Invoke("ブラウザーで認証中");
+            SetStatus("ブラウザーで認証中");
             using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 timeout.CancelAfter(TimeSpan.FromSeconds(90));
@@ -105,40 +140,90 @@ public sealed class ReceiveClient : IAsyncDisposable
                     connection.On<JsonElement>("ReceiveData", State.AcceptData);
                     connection.On<JsonElement>("ReceiveSignalData", State.AcceptSignals);
                     connection.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
-                    StatusChanged?.Invoke("接続中");
+                    SetStatus("接続中");
                     await connection.StartAsync(cancellationToken);
                     _connection = connection;
-                    StatusChanged?.Invoke("接続済み");
+                    SetStatus("接続済み");
                     try { await closed.Task.WaitAsync(cancellationToken); }
                     finally { _connection = null; }
                 }
                 catch (HttpRequestException exception) when (exception.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized)
                 {
-                    StatusChanged?.Invoke("接続が拒否されました。認証し直してください");
+                    RequireReauthentication("接続が拒否されました。接続・切断画面から再認証してください。", cancellationToken);
                     return;
                 }
-                catch (OpenIddictExceptions.ProtocolException)
+                catch (OpenIddictExceptions.ProtocolException exception) when (RequiresReauthentication(exception))
                 {
-                    StatusChanged?.Invoke("認証を更新できませんでした。認証し直してください");
+                    RequireReauthentication("認証を更新できませんでした。接続・切断画面から再認証してください。", cancellationToken);
+                    return;
+                }
+                catch (OpenIddictExceptions.ProtocolException exception) when (!IsTemporaryAuthenticationFailure(exception))
+                {
+                    SetStatus("認証を更新できませんでした。認証設定を確認してください");
                     return;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
                 catch (Exception)
                 {
-                    StatusChanged?.Invoke("通信が切断されました。再接続待機中");
+                    SetStatus("通信が切断されました。再接続待機中");
                 }
                 await Task.Delay(500, cancellationToken);
             }
         }
         catch (OperationCanceledException)
         {
-            StatusChanged?.Invoke(cancellationToken.IsCancellationRequested ? "切断済み" : "認証がタイムアウトしました");
+            if (cancellationToken.IsCancellationRequested) SetStatus("切断済み");
+            else RequireReauthentication("認証がタイムアウトしました。接続・切断画面から再認証してください。", cancellationToken);
         }
-        catch (Exception)
+        catch (OpenIddictExceptions.ProtocolException exception) when (RequiresReauthentication(exception))
         {
-            StatusChanged?.Invoke("認証または通信の初期化に失敗しました");
+            RequireReauthentication("認証を完了できませんでした。接続・切断画面から再認証してください。", cancellationToken);
         }
-        finally { RunningChanged?.Invoke(false); }
+        catch (Exception exception) when (!IsTemporaryAuthenticationFailure(exception))
+        {
+            SetStatus("認証または通信の初期化に失敗しました");
+        }
+    }
+
+    /// <summary>失効または有効なトークンを取得できない場合だけ、再認証を要求する。</summary>
+    private static bool RequiresReauthentication(OpenIddictExceptions.ProtocolException exception)
+    {
+        return string.IsNullOrEmpty(exception.Error) || exception.Error is
+            OpenIddictConstants.Errors.InvalidGrant or OpenIddictConstants.Errors.AccessDenied;
+    }
+
+    /// <summary>サーバーの一時エラーとネットワーク障害は保存済み認証を維持して再試行する。</summary>
+    private static bool IsTemporaryAuthenticationFailure(Exception exception)
+    {
+        return exception is HttpRequestException http && http.StatusCode is not (HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized) ||
+            exception is OpenIddictExceptions.ProtocolException protocol &&
+            protocol.Error is OpenIddictConstants.Errors.ServerError or OpenIddictConstants.Errors.TemporarilyUnavailable;
+    }
+
+    /// <summary>保存する接続状態と通知を同期する。</summary>
+    private void SetStatus(string status)
+    {
+        Status = status;
+        StatusChanged?.Invoke(status);
+    }
+
+    /// <summary>保存するセッション実行状態と通知を同期する。</summary>
+    private void SetRunning(bool running)
+    {
+        IsRunning = running;
+        RunningChanged?.Invoke(running);
+    }
+
+    /// <summary>再接続を終了する認証エラーを一回通知する。</summary>
+    private void RequireReauthentication(string message, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            SetStatus("切断済み");
+            return;
+        }
+        SetStatus(message);
+        ReauthenticationRequired?.Invoke(message);
     }
 
     /// <summary>認証・再接続をキャンセルしてセッションの破棄まで待つ。</summary>
@@ -157,7 +242,7 @@ public sealed class ReceiveClient : IAsyncDisposable
         _worker = null;
         _cancellation?.Dispose();
         _cancellation = null;
-        StatusChanged?.Invoke("切断済み");
+        SetStatus("切断済み");
     }
 
     /// <summary>以降の接続を禁止し、終了処理を待つ。</summary>
