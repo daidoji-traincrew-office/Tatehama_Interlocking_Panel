@@ -171,9 +171,6 @@ namespace Tatehama_Interlocking_Panel.Svg
             viewport.LostMouseCapture += (_, _) => EndPan();
             viewport.PreviewMouseWheel += ZoomAtPointer;
             Deactivated += (_, _) => EndPan();
-            var loadingMessage = new StackPanel();
-            loadingMessage.Children.Add(new TextBlock { Text = "読み込み中", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) });
-            loadingMessage.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 220, Height = 8 });
             loadingOverlay.Child = new Border
             {
                 Background = Brushes.White,
@@ -181,7 +178,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 CornerRadius = new CornerRadius(4),
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                Child = loadingMessage
+                Child = new TextBlock { Text = "読み込み中", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center }
             };
             var displayHost = new Grid();
             displayHost.Children.Add(viewport);
