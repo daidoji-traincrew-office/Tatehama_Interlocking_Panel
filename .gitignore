@@ -15,3 +15,6 @@ ServerAddress.cs
 
 # ローカルの外部SVGフォルダーへのジャンクション
 /新連動盤/
+
+# SVG編集用バックアップ
+/PanelSvg/*.bak

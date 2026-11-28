@@ -26,12 +26,8 @@
     <None Update="Samples\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Sound\*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- ローカルでは編集元を参照し、配布用コピーもビルド前に更新する。 -->
-  <Target Name="SyncPanelSvg" BeforeTargets="AssignTargetPaths" Condition="'$(DesignTimeBuild)' != 'true' and Exists('$(PanelSvgDirectory)')">
-    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\SyncPanelSvg.ps1&quot; -SourceDirectory &quot;$(PanelSvgDirectory)&quot;" />
-  </Target>
-  <!-- 同期後に収集し、新規SVGも同じビルドで配布対象にする。 -->
-  <Target Name="CollectPanelSvg" BeforeTargets="AssignTargetPaths" DependsOnTargets="SyncPanelSvg" Condition="'$(CreatePanelSvgLink)' != 'true'">
+  <!-- Git管理するSVGを配布用に収集する。 -->
+  <Target Name="CollectPanelSvg" BeforeTargets="AssignTargetPaths" Condition="'$(CreatePanelSvgLink)' != 'true'">
     <ItemGroup>
       <None Remove="PanelSvg\*.svg" />
       <_PanelSvgFile Include="PanelSvg\*.svg" />
