@@ -16,7 +16,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly Dictionary<string, JsonElement> values = new();
         private readonly List<string> messages = new();
         private static readonly Regex trackPointConditions = new Regex(@"\A(?:W(?<point>[^WNR]+?)(?<state>[NR]))+\z", RegexOptions.CultureInvariant);
-        private static readonly Regex remoteLeverStation = new Regex(@"\ATH[0-9]+-(?=TH[0-9]+_)", RegexOptions.CultureInvariant);
+        private static readonly Regex remoteEquipmentStation = new Regex(@"\ATH[0-9]+-(?=TH[0-9]+_)", RegexOptions.CultureInvariant);
 
         /// <summary>受信データに対応がない表示対象を通知する。</summary>
         public IReadOnlyList<string> Messages => messages;
@@ -37,11 +37,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         private bool HasPartValue(SvgPart layer, string part, string collection)
         {
             return layer != null && labels.TryGetValue(layer, out var parts) && parts.Contains(part)
-                && values.ContainsKey(collection + "/" + (collection == "PhysicalButtons" ? layer.Label : GetLeverName(layer.Label)));
+                && values.ContainsKey(collection + "/" + GetEquipmentName(layer.Label));
         }
 
-        /// <summary>遠制てこの駅番号を対象駅へ読み替え、通信上のてこ名を取得する。</summary>
-        private static string GetLeverName(string name) => remoteLeverStation.Replace(name ?? "", "");
+        /// <summary>遠制設備の駅番号を対象駅へ読み替え、通信上の設備名を取得する。</summary>
+        private static string GetEquipmentName(string name) => remoteEquipmentStation.Replace(name ?? "", "");
 
         /// <summary>駅番号に依存せず通信異常表示のレイヤー名を判定する。</summary>
         private static bool IsCableFailure(string name)
@@ -82,16 +82,15 @@ namespace Tatehama_Interlocking_Panel.Svg
             messages.Clear();
             foreach (var layer in document.Layers)
             {
-                string name = layer.Label ?? "";
-                string leverName = GetLeverName(name);
+                string name = GetEquipmentName(layer.Label);
                 var operations = labels[layer];
                 bool mapped = IsCableFailure(name);
-                if (operations.Contains("Lever_Handle") && values.TryGetValue("PhysicalLevers/" + leverName, out var lever) && Integer(lever, "State") >= 0 && Integer(lever, "State") <= 2)
+                if (operations.Contains("Lever_Handle") && values.TryGetValue("PhysicalLevers/" + name, out var lever) && Integer(lever, "State") >= 0 && Integer(lever, "State") <= 2)
                 {
                     document.SetAngle(layer, "Lever_Handle", (Integer(lever, "State") - 1) * SvgPanelDocument.GetRotationAngle("Lever_Handle"));
                     mapped = true;
                 }
-                if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.TryGetValue("PhysicalKeyLevers/" + leverName, out var keyLever) && Integer(keyLever, "State") >= 0 && Integer(keyLever, "State") <= 2)
+                if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever) && Integer(keyLever, "State") >= 0 && Integer(keyLever, "State") <= 2)
                 {
                     int angle = (Integer(keyLever, "State") - 1) * SvgPanelDocument.GetRotationAngle("KeyLever_Handle");
                     document.SetAngle(layer, "KeyLever_Handle", angle);
@@ -115,7 +114,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                     document.SetNumberWindowText(layer, Text(number, "Retsuban") ?? "", patterns);
                     mapped = true;
                 }
-                if (operations.Length > 0 && !mapped) messages.Add($"受信データ未照合: {name}");
+                if (operations.Length > 0 && !mapped) messages.Add($"受信データ未照合: {layer.Label}");
             }
         }
 
@@ -226,9 +225,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         public PanelOperation CreateOperation(SvgPart layer, bool rightClick, bool shift, bool release = false)
         {
             if (layer == null) return null;
-            string name = layer.Label ?? "";
+            string name = GetEquipmentName(layer.Label);
             if (HasPartValue(layer, "Button", "PhysicalButtons")) return PanelOperation.Button(name, !release);
-            name = GetLeverName(name);
             if (!release && (HasPartValue(layer, "KeyLever_Handle", "PhysicalKeyLevers") || HasPartValue(layer, "KeyLever_Key", "PhysicalKeyLevers")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever))
             {
                 int current = Integer(keyLever, "State");
@@ -252,9 +250,9 @@ namespace Tatehama_Interlocking_Panel.Svg
             string name = Text(current, "Name");
             bool mapped = document.Layers.Any(layer => (collection switch
             {
-                "PhysicalLevers" => GetLeverName(layer.Label) == name && labels[layer].Contains("Lever_Handle"),
-                "PhysicalButtons" => layer.Label == name && labels[layer].Contains("Button"),
-                "PhysicalKeyLevers" => GetLeverName(layer.Label) == name && (labels[layer].Contains("KeyLever_Handle") || labels[layer].Contains("KeyLever_Key")),
+                "PhysicalLevers" => GetEquipmentName(layer.Label) == name && labels[layer].Contains("Lever_Handle"),
+                "PhysicalButtons" => GetEquipmentName(layer.Label) == name && labels[layer].Contains("Button"),
+                "PhysicalKeyLevers" => GetEquipmentName(layer.Label) == name && (labels[layer].Contains("KeyLever_Handle") || labels[layer].Contains("KeyLever_Key")),
                 _ => false
             }));
             if (!mapped) return;
