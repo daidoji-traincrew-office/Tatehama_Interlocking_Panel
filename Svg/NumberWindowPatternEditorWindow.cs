@@ -29,9 +29,10 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             this.patterns = patterns ?? NumberWindowCharacterPatterns.Default;
             currentPath = path ?? NumberWindowCharacterPatterns.DefaultPath;
-            Title = "列番窓 文字パターン編集";
+            Title = WindowTitle.Create("列番窓 文字パターン編集");
             Width = 540;
             Height = 490;
+            WindowPositionStore.Track(this, () => "number-window-pattern-editor");
             MinWidth = 500;
             MinHeight = 450;
             var root = new DockPanel { Margin = new Thickness(8) };

@@ -35,9 +35,10 @@ public sealed class ReceiveWindow : Window
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _ownsClient = ownsClient;
-        Title = "通信受信検証";
+        Title = WindowTitle.Create("通信受信検証");
         Width = 1000;
         Height = 750;
+        WindowPositionStore.Track(this, () => "receive-debug");
         var root = new DockPanel();
         var header = new StackPanel { Margin = new Thickness(8) };
         DockPanel.SetDock(header, Dock.Top);

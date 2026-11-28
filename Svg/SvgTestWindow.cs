@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -40,12 +42,17 @@ namespace Tatehama_Interlocking_Panel.Svg
         private SvgPanelDocument document;
         private string currentPath;
         private ReceiveWindow receiver;
-        private readonly ReceiveClient client = new();
+        private readonly ReceiveClient client;
+        private readonly bool ownsClient;
+        private readonly bool debugMode;
+        private SvgTestWindow debugWindow;
         private readonly ComboBox dataMode = new() { Width = 125, Margin = new Thickness(4), ItemsSource = new[] { "手動モード", "サーバーデータ" }, SelectedIndex = 0 };
         private readonly TextBlock connectionStatus = new() { Text = "未接続", Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Center };
         private SvgPanelController controller;
         private SvgPart pressedLayer;
         private PanelOperation pendingRelease;
+        private CancellationTokenSource loadCancellation;
+        private int loadVersion;
         private bool closed;
         private bool closing;
         private Task pendingOperations = Task.CompletedTask;
@@ -53,11 +60,17 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly System.Collections.Generic.Dictionary<string, string> windowTexts = new();
 
         /// <summary>任意の初期SVGパスを指定して検証画面を作る。</summary>
-        public SvgTestWindow(string initialPath = null)
+        public SvgTestWindow(string initialPath = null, ReceiveClient sharedClient = null, bool debugMode = true)
         {
-            Title = "SVG動作検証";
+            client = sharedClient ?? new ReceiveClient();
+            ownsClient = sharedClient == null;
+            this.debugMode = debugMode;
+            Title = WindowTitle.Create(string.IsNullOrWhiteSpace(initialPath)
+                ? "準備中"
+                : (debugMode ? "SVGデバッグ - " : "") + GetPanelName(initialPath));
             Width = 1200;
             Height = 800;
+            WindowPositionStore.Track(this, () => WindowPositionStore.SvgKey(debugMode, currentPath ?? initialPath));
             var root = new DockPanel();
             var toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(toolbar, Dock.Top);
@@ -124,6 +137,23 @@ namespace Tatehama_Interlocking_Panel.Svg
             sidebar.Children.Add(upper);
             sidebar.Children.Add(messages);
             root.Children.Add(sidebar);
+            if (!debugMode)
+            {
+                root.Children.Remove(toolbar);
+                root.Children.Remove(audioToolbar);
+                root.Children.Remove(sidebar);
+                dataMode.SelectedIndex = 1;
+                var debugHold = new DebugHoldGesture(this, OpenDebugWindow, () =>
+                {
+                    if (!string.IsNullOrWhiteSpace(currentPath)) LoadFile(currentPath);
+                });
+                viewport.MouseDown += (_, e) =>
+                {
+                    if (e.ChangedButton != MouseButton.Right || closing) return;
+                    debugHold.Begin(e);
+                    e.Handled = true;
+                };
+            }
             var pageHost = new Grid();
             pageHost.SetBinding(MinWidthProperty, new Binding(nameof(ScrollViewer.ViewportWidth)) { Source = viewport });
             pageHost.SetBinding(MinHeightProperty, new Binding(nameof(ScrollViewer.ViewportHeight)) { Source = viewport });
@@ -149,6 +179,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 e.Cancel = true;
                 if (closing) return;
                 closing = true;
+                loadVersion++;
+                loadCancellation?.Cancel();
                 IsEnabled = false;
                 var release = pendingRelease;
                 if (release == null) ReleasePanelButton();
@@ -165,7 +197,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 client.StatusChanged -= OnConnectionStatus;
                 patternEditor?.Close();
                 receiver?.Close();
-                await client.DisposeAsync();
+                if (ownsClient) await client.DisposeAsync();
                 audio.Dispose();
                 _ = Dispatcher.BeginInvoke(new Action(Close));
             };
@@ -197,12 +229,18 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void ApplySnapshot(ReceiveSnapshot snapshot, bool playSounds)
         {
             controller?.Apply(snapshot, playSounds);
+            if (document != null && controller != null)
+            {
+                messages.Text = string.Join(Environment.NewLine, document.Messages.Concat(controller.Messages));
+                if (NumberWindowCharacterPatterns.DefaultLoadError != null)
+                    messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
+            }
             if (pressedLayer != null && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
             {
                 pressedLayer = null;
                 if (image.IsMouseCaptured) image.ReleaseMouseCapture();
             }
-            controller?.UpdateConnection(client.IsConnected);
+            if (IsServerMode) controller?.UpdateConnection(client.IsConnected);
             if (layers.SelectedItem is SvgPart layer) UpdateState(layer);
         }
 
@@ -215,6 +253,13 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (layer == null) return;
             layers.SelectedItem = layer;
             bool right = e.ChangedButton == MouseButton.Right;
+            if (!debugMode)
+            {
+                bool operable = document.GetOperations(layer).Any(part => part.Label == "Lever_Handle"
+                    || part.Label == "KeyLever_Handle" || part.Label == "KeyLever_Key" || part.Label == "Button");
+                if (!operable) return;
+                e.Handled = true;
+            }
             if (IsServerMode && client.IsConnected && controller.HasReceivedOperation(layer))
             {
                 var operation = controller.CreateOperation(layer, right, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
@@ -227,7 +272,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
                 SendOperation(operation);
             }
-            else
+            else if (debugMode)
             {
                 var operations = document.GetOperations(layer).ToList();
                 var state = document.GetState(layer);
@@ -239,7 +284,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                     if (!operations.Any(part => part.Label == label)) continue;
                     int angle = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
                     int rotationAngle = SvgPanelDocument.GetRotationAngle(label);
-                    int targetAngle = Math.Clamp(angle + (right ? rotationAngle : -rotationAngle), -rotationAngle, rotationAngle);
+                    int target = document.GetNextLeverPosition(layer, angle / rotationAngle + 1, right);
+                    if (target < 0) continue;
+                    int targetAngle = (target - 1) * rotationAngle;
                     SetManualAngle(layer, label, targetAngle, label == "Lever_Handle" || !keySoundPlayed);
                     if (label != "Lever_Handle" && angle != targetAngle) keySoundPlayed = true;
                 }
@@ -250,7 +297,17 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
                 UpdateState(layer);
             }
+            else return;
             e.Handled = true;
+        }
+
+        /// <summary>現在のSVGに対応するデバッグ画面を一つだけ開く。</summary>
+        private void OpenDebugWindow()
+        {
+            if (debugWindow != null) { debugWindow.Activate(); return; }
+            debugWindow = new SvgTestWindow(currentPath, client) { Owner = this };
+            debugWindow.Closed += (_, _) => debugWindow = null;
+            debugWindow.Show();
         }
 
         /// <summary>キャプチャ喪失やモード切替でも押下した元のボタンを解放する。</summary>
@@ -429,6 +486,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>手動てこの角度が変わったときに対応する操作音を鳴らす。</summary>
         private void SetManualAngle(SvgPart layer, string label, int angle, bool playSound = true)
         {
+            if (!document.IsLeverPositionAllowed(layer, angle / SvgPanelDocument.GetRotationAngle(label) + 1)) return;
             var state = document.GetState(layer);
             int previous = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
             document.SetAngle(layer, label, angle);
@@ -480,17 +538,26 @@ namespace Tatehama_Interlocking_Panel.Svg
             patternEditor.Show();
         }
 
-        /// <summary>新しいSVGを読み込み画面全体を更新する。</summary>
-        private void LoadFile(string path)
+        /// <summary>SVGを別スレッドで読み込み、最新の要求だけをUIへ反映する。</summary>
+        private async void LoadFile(string path)
         {
+            if (closing || closed) return;
+            loadCancellation?.Cancel();
+            using var cancellation = new CancellationTokenSource();
+            loadCancellation = cancellation;
+            int version = ++loadVersion;
             try
             {
                 string fullPath = Path.GetFullPath(path);
-                var loadedDocument = new SvgPanelLoader().Load(fullPath);
+                Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(fullPath));
+                var loadedDocument = await new SvgPanelLoader().LoadFrozenAsync(fullPath, cancellation.Token);
+                if (closing || closed || version != loadVersion) return;
+                loadedDocument.MakeEditable();
                 ReleasePanelButton();
                 document = loadedDocument;
                 controller = new SvgPanelController(document);
                 controller.SoundRequested += PlayOperationSound;
+                if (!debugMode) ResetServerDisplay();
                 windowTexts.Clear();
                 currentPath = fullPath;
                 reload.IsEnabled = true;
@@ -501,12 +568,43 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
-                Title = "SVG動作検証 - " + Path.GetFileName(path);
+                Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(path));
                 ResetPlacement();
             }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception exception)
             {
+                if (closing || closed || version != loadVersion) return;
+                Title = document == null ? WindowTitle.Create("準備中") : WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(currentPath));
                 MessageBox.Show(this, exception.Message, "SVG読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (version == loadVersion) loadCancellation = null;
+            }
+        }
+
+        /// <summary>SVGファイル名から駅番号を除き、駅名と用途名をそのまま繋げる。</summary>
+        private static string GetPanelName(string path)
+        {
+            string name = Path.GetFileNameWithoutExtension(path);
+            var match = Regex.Match(name, @"^[^_]*\d_(?<station>[^-]+)(?:-(?<purpose>.+))?$");
+            return match.Success ? match.Groups["station"].Value + match.Groups["purpose"].Value : name;
+        }
+
+        /// <summary>受信前の通常画面を消灯・中立・ボタン解放の状態にする。</summary>
+        private void ResetServerDisplay()
+        {
+            foreach (var layer in document.Layers)
+            {
+                document.SetAngle(layer, "Lever_Handle", 0);
+                document.SetAngle(layer, "KeyLever_Handle", 0);
+                document.SetAngle(layer, "KeyLever_Key", 0);
+                document.SetButtonPressed(layer, false);
+                document.SetLight(layer, "TrackLight", 0);
+                document.SetLight(layer, "OtherLight", 0);
+                document.SetLight(layer, "AcrylicLight", 0);
+                document.SetNumberWindowPattern(layer, NumberWindowPattern.Off);
             }
         }
 
@@ -525,6 +623,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 foreach (int angle in new[] { -rotationAngle, 0, rotationAngle })
                 {
                     var button = new Button { Content = (angle < 0 ? "L" : angle == 0 ? "N" : "R") + " " + angle + "°", Margin = new Thickness(2), Padding = new Thickness(4) };
+                    button.IsEnabled = document.IsLeverPositionAllowed(layer, angle / rotationAngle + 1);
                     button.Click += (_, _) => { SetManualAngle(layer, label, angle); UpdateState(layer); };
                     row.Children.Add(button);
                 }
