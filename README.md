@@ -39,7 +39,7 @@ ATSの `ServerAddress.cs` をプロジェクト直下へ配置し、名前空間
 Gitでは実接続先ファイル、ローカル設定JSON、認証DB、ログ、ビルド出力を除外する。
 
 - `AuthenticationSession` が認可コード・更新トークンと独立した認証ホストを管理する。
-- `ReceiveClient` がハブ接続、受信ハンドラー、500ms間隔の再接続、キャンセルと終了待機を管理する。
+- `ReceiveClient` がハブ接続、受信ハンドラー、再試行ごとに50msずつ延ばす再接続（100ms～10秒）、キャンセルと終了待機を管理する。
 - `ReceiveState` が受信JSONを画面から独立して保持する。
 - `ReceiveWindow` が接続・切断と現在の受信JSONを表示する。
 

@@ -19,6 +19,7 @@ public sealed class ReceiveClient : IAsyncDisposable
     private CancellationTokenSource? _cancellation;
     private Task? _worker;
     private Uri? _server;
+    private int _reconnectAttemptCount;
     private bool _disposed;
 
     /// <summary>通信に依存しない受信ストア。</summary>
@@ -84,6 +85,7 @@ public sealed class ReceiveClient : IAsyncDisposable
             }
             _cancellation?.Dispose();
             _cancellation = new CancellationTokenSource();
+            _reconnectAttemptCount = 0;
             SetRunning(true);
             _worker = RunAsync(server, _cancellation.Token);
         }
@@ -106,7 +108,7 @@ public sealed class ReceiveClient : IAsyncDisposable
                 {
                     SetStatus("認証サーバーと通信できません。再接続待機中");
                 }
-                await Task.Delay(500, cancellationToken);
+                await WaitForReconnectAsync(cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -142,6 +144,7 @@ public sealed class ReceiveClient : IAsyncDisposable
                     connection.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
                     SetStatus("接続中");
                     await connection.StartAsync(cancellationToken);
+                    _reconnectAttemptCount = 0;
                     _connection = connection;
                     SetStatus("接続済み");
                     try { await closed.Task.WaitAsync(cancellationToken); }
@@ -167,7 +170,7 @@ public sealed class ReceiveClient : IAsyncDisposable
                 {
                     SetStatus("通信が切断されました。再接続待機中");
                 }
-                await Task.Delay(500, cancellationToken);
+                await WaitForReconnectAsync(cancellationToken);
             }
         }
         catch (OperationCanceledException)
@@ -183,6 +186,13 @@ public sealed class ReceiveClient : IAsyncDisposable
         {
             SetStatus("認証または通信の初期化に失敗しました");
         }
+    }
+
+    /// <summary>再試行回数ごとに50ミリ秒増やし、100～10000ミリ秒の範囲で待機する。</summary>
+    private Task WaitForReconnectAsync(CancellationToken cancellationToken)
+    {
+        _reconnectAttemptCount = Math.Min(_reconnectAttemptCount + 1, 200);
+        return Task.Delay(Math.Clamp(_reconnectAttemptCount * 50, 100, 10000), cancellationToken);
     }
 
     /// <summary>失効または有効なトークンを取得できない場合だけ、再認証を要求する。</summary>
