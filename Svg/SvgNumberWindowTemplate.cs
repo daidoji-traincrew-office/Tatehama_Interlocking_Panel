@@ -46,6 +46,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             using (var input = XmlReader.Create(templatePath, settings)) template = XDocument.Load(input);
             if (template.Root == null || template.Root.Name.LocalName != "svg" || template.Root.Attribute("viewBox") == null)
                 throw new InvalidDataException("NumberWindow.svgのsvg要素とviewBoxを確認してください。");
+            SvgPanelLoader.RemoveTemplateLayers(template);
             var usedIds = document.Root.DescendantsAndSelf().Attributes("id").Select(a => a.Value).ToHashSet(StringComparer.Ordinal);
             int sequence = 0;
             foreach (var window in windows)

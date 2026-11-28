@@ -72,6 +72,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             XDocument xml;
             using (var input = XmlReader.Create(path, settings)) xml = XDocument.Load(input);
             if (xml.Root == null || xml.Root.Name.LocalName != "svg") throw new InvalidDataException("SVGファイルではありません。");
+            RemoveTemplateLayers(xml);
             var messages = new List<string>();
             SvgNumberWindowTemplate.Apply(xml, path, messages);
             // SharpVectorsのtext/tspan探索はSVG接頭辞に非対応。XNameを維持して既定名前空間へ揃える。
@@ -198,6 +199,14 @@ namespace Tatehama_Interlocking_Panel.Svg
             result.Bounds = displayBounds;
             if (initialize) result.Initialize();
             return result;
+        }
+
+        /// <summary>ひな形レイヤーを子孫ごと除外し、描画と部品解析の対象から外す。</summary>
+        internal static void RemoveTemplateLayers(XDocument document)
+        {
+            foreach (var layer in document.Descendants()
+                .Where(element => Attribute(element, "groupmode") == "layer" && Label(element) == "ひな形").ToList())
+                layer.Remove();
         }
 
         /// <summary>DOMで単位と既定サイズを解決し、viewBox変換後のviewportをページ範囲として取得する。</summary>
