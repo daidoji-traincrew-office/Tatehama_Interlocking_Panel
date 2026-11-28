@@ -77,6 +77,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private static readonly Brush[] AcrylicWhiteLightBrushes = { CreateLightBrush("#C4BEB4"), CreateLightBrush("#FFF4CC") };
         private readonly Dictionary<SvgPart, SvgLayerState> states = new Dictionary<SvgPart, SvgLayerState>();
         private readonly Dictionary<SvgPart, List<SvgPart>> operations = new Dictionary<SvgPart, List<SvgPart>>();
+        private readonly Dictionary<SvgPart, int> leverPositions = new Dictionary<SvgPart, int>();
         private readonly Dictionary<SvgPart, SvgNumberWindowDisplay> numberWindows = new();
         private readonly HashSet<Drawing> layerDrawings = new HashSet<Drawing>();
         private readonly Dictionary<Drawing, Brush> initialFills = new Dictionary<Drawing, Brush>();
@@ -105,12 +106,68 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>指定レイヤー直下の所属として扱う動作要素を取得する。</summary>
         public IEnumerable<SvgPart> GetOperations(SvgPart layer) => operations[layer];
 
+        /// <summary>銘板で許可されたてこ位置か判定する。位置は左0、中立1、右2。</summary>
+        public bool IsLeverPositionAllowed(SvgPart layer, int position)
+            => position >= 0 && position <= 2 && (leverPositions[layer] & (1 << position)) != 0;
+
+        /// <summary>操作方向にある次の許可位置を取得する。移動先がなければ-1。</summary>
+        public int GetNextLeverPosition(SvgPart layer, int current, bool rightClick)
+        {
+            if (current < 0 || current > 2) return -1;
+            int direction = rightClick ? 1 : -1;
+            for (int position = current + direction; position >= 0 && position <= 2; position += direction)
+                if (IsLeverPositionAllowed(layer, position)) return position;
+            return -1;
+        }
+
+        /// <summary>凍結描画を呼出スレッド所有の可変描画へ複製し、操作対象を付け替える。</summary>
+        internal void MakeEditable()
+        {
+            var editable = Drawing.Clone();
+            var drawings = new Dictionary<Drawing, Drawing>();
+            MapClonedDrawings(Drawing, editable, drawings);
+            foreach (var part in Parts)
+                if (part.Drawing != null) part.Drawing = drawings[part.Drawing];
+            Drawing = editable;
+            FilterRenderer = FilterRenderer.CloneFor(editable, drawings);
+            Initialize();
+        }
+
+        /// <summary>元と複製の描画階層を同じ子順で対応付ける。</summary>
+        private static void MapClonedDrawings(Drawing original, Drawing clone, Dictionary<Drawing, Drawing> drawings)
+        {
+            drawings[original] = clone;
+            if (original is DrawingGroup originalGroup && clone is DrawingGroup cloneGroup)
+                for (int index = 0; index < originalGroup.Children.Count; index++)
+                    MapClonedDrawings(originalGroup.Children[index], cloneGroup.Children[index], drawings);
+        }
+
         /// <summary>初期値と塗りを記録する。</summary>
         internal void Initialize()
         {
+            foreach (var layer in Layers) leverPositions.Add(layer, 0);
+            foreach (var plate in Parts)
+            {
+                int positions = plate.Label switch
+                {
+                    "Lever_Plate_LN" => 3,
+                    "Lever_Plate_NR" => 6,
+                    "Lever_Plate_LR" => 5,
+                    "Lever_Plate_LNR" => 7,
+                    _ => 0
+                };
+                if (positions != 0) leverPositions[GetLayer(plate)] |= positions;
+            }
             foreach (var layer in Layers)
             {
                 operations.Add(layer, Parts.Where(p => OperationLabels.Contains(p.Label, StringComparer.Ordinal) && GetLayer(p) == layer).ToList());
+                // 銘板未設定の旧SVGでは、従来の片側てこ制限を保持する。
+                if (leverPositions[layer] == 0) leverPositions[layer] = layer.Label switch
+                {
+                    "TH70_1" or "TH70_3" or "TH70_4" or "TH70_11" => 6,
+                    "TH70_2" or "TH70_5" or "TH70_12" => 3,
+                    _ => 7
+                };
                 if (layer.Drawing != null) layerDrawings.Add(layer.Drawing);
                 var state = new SvgLayerState();
                 var keys = GetOperations(layer).Where(p => p.Label == "KeyLever_Key").ToList();

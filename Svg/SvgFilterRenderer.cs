@@ -29,6 +29,14 @@ namespace Tatehama_Interlocking_Panel.Svg
             }
         }
 
+        /// <summary>可変描画の複製へフィルター参照と変更監視を付け替える。</summary>
+        internal SvgFilterRenderer CloneFor(DrawingGroup drawing, Dictionary<Drawing, Drawing> drawings)
+        {
+            var mapped = new Dictionary<Drawing, SvgFilterDefinition>();
+            foreach (var filter in filters) mapped.Add(drawings[filter.Key], filter.Value);
+            return new SvgFilterRenderer(drawing, mapped);
+        }
+
         /// <summary>子孫にfilterを持つ描画だけを再帰描画の対象へ登録する。</summary>
         private bool FindFiltered(Drawing drawing)
         {
