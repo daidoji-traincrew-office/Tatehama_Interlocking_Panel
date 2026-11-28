@@ -1,0 +1,2077 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+
+<svg
+   width="131"
+   height="29"
+   viewBox="0 0 131 29"
+   version="1.1"
+   id="svg2681"
+   inkscape:version="1.2.1 (9c6d41e410, 2022-07-14)"
+   sodipodi:docname="NumberWindow.svg"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview2683"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:document-units="px"
+     showgrid="true"
+     inkscape:zoom="4.4750098"
+     inkscape:cx="60.670258"
+     inkscape:cy="19.106103"
+     inkscape:window-width="1920"
+     inkscape:window-height="1057"
+     inkscape:window-x="1914"
+     inkscape:window-y="-8"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="layer1">
+    <inkscape:grid
+       type="xygrid"
+       id="grid2900" />
+  </sodipodi:namedview>
+  <defs
+     id="defs2678" />
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1">
+    <g
+       id="g4591"
+       inkscape:label="NumberWindow"
+       transform="translate(-544,-454)">
+      <rect
+         style="fill:#131516;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect2961"
+         width="131"
+         height="29"
+         x="544"
+         y="454"
+         rx="0"
+         ry="0" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015"
+         width="14.99999"
+         height="21"
+         x="546"
+         y="458" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015-6"
+         width="14.99999"
+         height="21"
+         x="562"
+         y="458" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015-7"
+         width="14.99999"
+         height="21"
+         x="578"
+         y="458" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015-6-9"
+         width="14.99999"
+         height="21"
+         x="594"
+         y="458" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015-9"
+         width="14.99999"
+         height="21"
+         x="610"
+         y="458" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015-6-2"
+         width="14.99999"
+         height="21"
+         x="626"
+         y="458" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015-2"
+         width="14.99999"
+         height="21"
+         x="642"
+         y="458" />
+      <rect
+         style="fill:#262626;stroke:none;stroke-width:4;stroke-linejoin:bevel"
+         id="rect3015-6-4"
+         width="14.99999"
+         height="21"
+         x="658"
+         y="458" />
+    </g>
+    <circle
+       style="font-variation-settings:normal;opacity:1;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000;stop-opacity:1"
+       id="path2902"
+       cx="3.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_0_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0"
+       cx="6.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_0_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3"
+       cx="9.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_0_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8"
+       cx="12.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_0_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86"
+       cx="15.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_0_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4"
+       cx="3.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_0_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8"
+       cx="6.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_0_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8"
+       cx="9.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_0_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7"
+       cx="12.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_0_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2"
+       cx="15.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_0_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07"
+       cx="3.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_0_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88"
+       cx="6.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_0_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6"
+       cx="9.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_0_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74"
+       cx="12.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_0_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24"
+       cx="15.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_0_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9"
+       cx="3.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_0_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86"
+       cx="6.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_0_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7"
+       cx="9.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_0_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742"
+       cx="12.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_0_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6"
+       cx="15.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_0_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83"
+       cx="3.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_0_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5"
+       cx="6.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_0_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9"
+       cx="9.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_0_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1"
+       cx="12.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_0_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8"
+       cx="15.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_0_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5"
+       cx="3.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_0_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0"
+       cx="6.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_0_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2"
+       cx="9.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_0_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6"
+       cx="12.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_0_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27"
+       cx="15.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_0_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7"
+       cx="3.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_0_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50"
+       cx="6.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_0_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5"
+       cx="9.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_0_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4"
+       cx="12.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_0_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7"
+       cx="15.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_0_6_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-91"
+       cx="19.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_1_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-4"
+       cx="22.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_1_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-65"
+       cx="25.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_1_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-40"
+       cx="28.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_1_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-4"
+       cx="31.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_1_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4-8"
+       cx="19.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_1_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8-0"
+       cx="22.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_1_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8-9"
+       cx="25.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_1_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7-6"
+       cx="28.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_1_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2-1"
+       cx="31.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_1_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07-2"
+       cx="19.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_1_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88-5"
+       cx="22.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_1_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6-5"
+       cx="25.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_1_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74-2"
+       cx="28.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_1_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24-4"
+       cx="31.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_1_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9-9"
+       cx="19.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_1_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86-3"
+       cx="22.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_1_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7-6"
+       cx="25.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_1_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742-4"
+       cx="28.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_1_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6-0"
+       cx="31.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_1_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83-8"
+       cx="19.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_1_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5-3"
+       cx="22.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_1_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9-9"
+       cx="25.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_1_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1-9"
+       cx="28.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_1_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8-3"
+       cx="31.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_1_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5-8"
+       cx="19.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_1_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0-4"
+       cx="22.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_1_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2-0"
+       cx="25.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_1_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6-4"
+       cx="28.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_1_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27-8"
+       cx="31.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_1_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7-5"
+       cx="19.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_1_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50-3"
+       cx="22.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_1_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5-3"
+       cx="25.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_1_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4-7"
+       cx="28.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_1_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7-0"
+       cx="31.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_1_6_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-77"
+       cx="35.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_2_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-6"
+       cx="38.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_2_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-4"
+       cx="41.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_2_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-75"
+       cx="44.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_2_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-42"
+       cx="47.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_2_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4-1"
+       cx="35.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_2_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8-7"
+       cx="38.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_2_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8-7"
+       cx="41.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_2_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7-1"
+       cx="44.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_2_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2-6"
+       cx="47.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_2_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07-7"
+       cx="35.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_2_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88-6"
+       cx="38.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_2_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6-3"
+       cx="41.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_2_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74-0"
+       cx="44.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_2_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24-7"
+       cx="47.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_2_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9-3"
+       cx="35.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_2_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86-1"
+       cx="38.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_2_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7-0"
+       cx="41.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_2_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742-5"
+       cx="44.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_2_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6-8"
+       cx="47.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_2_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83-2"
+       cx="35.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_2_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5-6"
+       cx="38.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_2_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9-91"
+       cx="41.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_2_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1-4"
+       cx="44.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_2_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8-6"
+       cx="47.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_2_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5-4"
+       cx="35.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_2_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0-7"
+       cx="38.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_2_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2-8"
+       cx="41.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_2_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6-43"
+       cx="44.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_2_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27-5"
+       cx="47.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_2_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7-8"
+       cx="35.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_2_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50-8"
+       cx="38.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_2_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5-0"
+       cx="41.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_2_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4-9"
+       cx="44.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_2_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7-03"
+       cx="47.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_2_6_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-6"
+       cx="51.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_3_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-87"
+       cx="54.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_3_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-91"
+       cx="57.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_3_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-9"
+       cx="60.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_3_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-0"
+       cx="63.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_3_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4-6"
+       cx="51.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_3_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8-4"
+       cx="54.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_3_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8-3"
+       cx="57.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_3_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7-66"
+       cx="60.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_3_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2-9"
+       cx="63.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_3_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07-6"
+       cx="51.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_3_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88-3"
+       cx="54.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_3_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6-31"
+       cx="57.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_3_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74-27"
+       cx="60.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_3_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24-8"
+       cx="63.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_3_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9-5"
+       cx="51.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_3_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86-5"
+       cx="54.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_3_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7-3"
+       cx="57.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_3_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742-9"
+       cx="60.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_3_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6-7"
+       cx="63.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_3_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83-9"
+       cx="51.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_3_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5-7"
+       cx="54.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_3_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9-4"
+       cx="57.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_3_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1-2"
+       cx="60.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_3_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8-0"
+       cx="63.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_3_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5-5"
+       cx="51.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_3_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0-2"
+       cx="54.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_3_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2-4"
+       cx="57.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_3_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6-1"
+       cx="60.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_3_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27-0"
+       cx="63.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_3_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7-87"
+       cx="51.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_3_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50-84"
+       cx="54.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_3_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5-9"
+       cx="57.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_3_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4-6"
+       cx="60.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_3_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7-8"
+       cx="63.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_3_6_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-89"
+       cx="67.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_4_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-3"
+       cx="70.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_4_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-0"
+       cx="73.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_4_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-0"
+       cx="76.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_4_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-83"
+       cx="79.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_4_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4-7"
+       cx="67.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_4_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8-1"
+       cx="70.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_4_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8-90"
+       cx="73.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_4_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7-14"
+       cx="76.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_4_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2-8"
+       cx="79.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_4_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07-4"
+       cx="67.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_4_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88-2"
+       cx="70.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_4_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6-9"
+       cx="73.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_4_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74-1"
+       cx="76.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_4_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24-3"
+       cx="79.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_4_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9-2"
+       cx="67.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_4_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86-4"
+       cx="70.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_4_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7-7"
+       cx="73.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_4_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742-0"
+       cx="76.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_4_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6-5"
+       cx="79.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_4_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83-5"
+       cx="67.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_4_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5-8"
+       cx="70.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_4_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9-5"
+       cx="73.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_4_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1-1"
+       cx="76.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_4_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8-4"
+       cx="79.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_4_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5-48"
+       cx="67.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_4_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0-45"
+       cx="70.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_4_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2-89"
+       cx="73.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_4_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6-3"
+       cx="76.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_4_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27-80"
+       cx="79.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_4_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7-4"
+       cx="67.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_4_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50-87"
+       cx="70.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_4_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5-32"
+       cx="73.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_4_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4-3"
+       cx="76.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_4_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7-6"
+       cx="79.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_4_6_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-42"
+       cx="83.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_5_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-9"
+       cx="86.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_5_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-77"
+       cx="89.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_5_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-92"
+       cx="92.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_5_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-87"
+       cx="95.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_5_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4-9"
+       cx="83.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_5_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8-6"
+       cx="86.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_5_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8-5"
+       cx="89.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_5_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7-7"
+       cx="92.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_5_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2-7"
+       cx="95.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_5_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07-78"
+       cx="83.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_5_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88-4"
+       cx="86.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_5_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6-6"
+       cx="89.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_5_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74-5"
+       cx="92.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_5_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24-6"
+       cx="95.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_5_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9-22"
+       cx="83.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_5_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86-9"
+       cx="86.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_5_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7-67"
+       cx="89.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_5_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742-99"
+       cx="92.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_5_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6-73"
+       cx="95.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_5_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83-1"
+       cx="83.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_5_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5-60"
+       cx="86.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_5_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9-57"
+       cx="89.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_5_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1-11"
+       cx="92.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_5_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8-34"
+       cx="95.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_5_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5-7"
+       cx="83.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_5_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0-24"
+       cx="86.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_5_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2-86"
+       cx="89.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_5_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6-7"
+       cx="92.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_5_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27-2"
+       cx="95.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_5_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7-50"
+       cx="83.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_5_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50-4"
+       cx="86.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_5_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5-6"
+       cx="89.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_5_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4-5"
+       cx="92.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_5_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7-5"
+       cx="95.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_5_6_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-38"
+       cx="99.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_6_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-63"
+       cx="102.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_6_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-3"
+       cx="105.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_6_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-08"
+       cx="108.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_6_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-80"
+       cx="111.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_6_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4-64"
+       cx="99.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_6_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8-5"
+       cx="102.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_6_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8-4"
+       cx="105.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_6_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7-3"
+       cx="108.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_6_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2-0"
+       cx="111.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_6_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07-43"
+       cx="99.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_6_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88-8"
+       cx="102.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_6_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6-90"
+       cx="105.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_6_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74-58"
+       cx="108.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_6_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24-9"
+       cx="111.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_6_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9-7"
+       cx="99.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_6_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86-10"
+       cx="102.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_6_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7-1"
+       cx="105.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_6_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742-6"
+       cx="108.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_6_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6-81"
+       cx="111.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_6_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83-6"
+       cx="99.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_6_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5-4"
+       cx="102.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_6_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9-3"
+       cx="105.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_6_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1-26"
+       cx="108.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_6_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8-01"
+       cx="111.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_6_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5-55"
+       cx="99.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_6_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0-75"
+       cx="102.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_6_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2-2"
+       cx="105.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_6_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6-8"
+       cx="108.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_6_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27-21"
+       cx="111.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_6_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7-52"
+       cx="99.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_6_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50-81"
+       cx="102.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_6_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5-5"
+       cx="105.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_6_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4-74"
+       cx="108.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_6_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7-3"
+       cx="111.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_6_6_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-63"
+       cx="115.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_7_0_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-85"
+       cx="118.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_7_0_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-46"
+       cx="121.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_7_0_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-5"
+       cx="124.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_7_0_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-73"
+       cx="127.5"
+       cy="5.5"
+       r="1.125"
+       inkscape:label="Dot_7_0_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-4-90"
+       cx="115.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_7_1_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-8-60"
+       cx="118.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_7_1_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-8-1"
+       cx="121.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_7_1_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-7-5"
+       cx="124.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_7_1_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-2-17"
+       cx="127.5"
+       cy="8.5"
+       r="1.125"
+       inkscape:label="Dot_7_1_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-07-79"
+       cx="115.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_7_2_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-88-83"
+       cx="118.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_7_2_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-6-36"
+       cx="121.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_7_2_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-74-8"
+       cx="124.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_7_2_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-24-35"
+       cx="127.5"
+       cy="11.5"
+       r="1.125"
+       inkscape:label="Dot_7_2_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-9-59"
+       cx="115.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_7_3_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-86-94"
+       cx="118.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_7_3_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-7-63"
+       cx="121.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_7_3_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-742-7"
+       cx="124.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_7_3_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-6-6"
+       cx="127.5"
+       cy="14.5"
+       r="1.125"
+       inkscape:label="Dot_7_3_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-83-21"
+       cx="115.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_7_4_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-5-46"
+       cx="118.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_7_4_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-9-45"
+       cx="121.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_7_4_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-1-3"
+       cx="124.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_7_4_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-8-5"
+       cx="127.5"
+       cy="17.5"
+       r="1.125"
+       inkscape:label="Dot_7_4_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-5-1"
+       cx="115.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_7_5_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-0-8"
+       cx="118.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_7_5_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-2-1"
+       cx="121.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_7_5_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-6-0"
+       cx="124.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_7_5_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-27-01"
+       cx="127.5"
+       cy="20.5"
+       r="1.125"
+       inkscape:label="Dot_7_5_4" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-7-0"
+       cx="115.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_7_6_0" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-0-50-47"
+       cx="118.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_7_6_1" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-3-5-4"
+       cx="121.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_7_6_2" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#644a43;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-8-4-53"
+       cx="124.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_7_6_3" />
+    <circle
+       style="font-variation-settings:normal;vector-effect:none;fill:#e65c24;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.25;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;-inkscape-stroke:none;paint-order:stroke fill markers;stop-color:#000000"
+       id="path2902-86-7-2"
+       cx="127.5"
+       cy="23.5"
+       r="1.125"
+       inkscape:label="Dot_7_6_4" />
+  </g>
+</svg>
