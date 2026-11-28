@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Threading;
 
 namespace Tatehama_Interlocking_Panel
 {
@@ -19,21 +20,32 @@ namespace Tatehama_Interlocking_Panel
             "Tatehama_Interlocking_Panel", "window-positions.json");
         private static readonly JsonSerializerOptions JsonOptions = new() { IncludeFields = true };
         private static readonly object Sync = new();
-        private static readonly Dictionary<Window, Func<string>> TrackedWindows = new();
+        private static readonly Dictionary<Window, Action> TrackedWindows = new();
 
-        /// <summary>表示前に位置を復元し、終了時に現在の画面キーで保存する。</summary>
-        public static void Track(Window window, Func<string> getKey)
+        /// <summary>表示前に位置を復元し、終了時と10分ごとに配置と盤表示を保存する。</summary>
+        public static void Track(Window window, Func<string> getKey, Func<PanelViewState> getView = null)
         {
-            TrackedWindows.Add(window, getKey);
+            Action save = () => Save(window, getKey(), getView?.Invoke());
+            TrackedWindows.Add(window, save);
+            var timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
+            {
+                Interval = TimeSpan.FromMinutes(10)
+            };
+            timer.Tick += (_, _) => save();
+            window.Loaded += (_, _) => timer.Start();
             window.SourceInitialized += (_, _) => Restore(window, getKey());
             window.Closing += (_, _) => SaveWithOwnedWindows(window);
-            window.Closed += (_, _) => TrackedWindows.Remove(window);
+            window.Closed += (_, _) =>
+            {
+                timer.Stop();
+                TrackedWindows.Remove(window);
+            };
         }
 
         /// <summary>所有元の終了でClosingが省略される子画面も、ハンドルが有効な間に保存する。</summary>
         private static void SaveWithOwnedWindows(Window window)
         {
-            if (TrackedWindows.TryGetValue(window, out var getKey)) Save(window, getKey());
+            if (TrackedWindows.TryGetValue(window, out var save)) save();
             foreach (Window ownedWindow in window.OwnedWindows) SaveWithOwnedWindows(ownedWindow);
         }
 
@@ -44,16 +56,33 @@ namespace Tatehama_Interlocking_Panel
         }
 
         /// <summary>保存先が存在しない場合や設定が壊れている場合は初期配置を使用する。</summary>
-        private static Dictionary<string, Placement> Read()
+        private static Dictionary<string, WindowSettings> Read()
         {
             try
             {
-                var positions = JsonSerializer.Deserialize<Dictionary<string, Placement>>(File.ReadAllText(SettingsPath), JsonOptions);
-                return new Dictionary<string, Placement>(positions ?? new(), StringComparer.OrdinalIgnoreCase);
+                var entries = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(File.ReadAllText(SettingsPath), JsonOptions);
+                var positions = new Dictionary<string, WindowSettings>(StringComparer.OrdinalIgnoreCase);
+                foreach (var entry in entries ?? new())
+                {
+                    if (entry.Value.ValueKind != JsonValueKind.Object) continue;
+                    positions[entry.Key] = entry.Value.TryGetProperty(nameof(WindowSettings.Position), out _)
+                        ? entry.Value.Deserialize<WindowSettings>(JsonOptions)
+                        : new WindowSettings { Position = entry.Value.Deserialize<Placement>(JsonOptions) };
+                }
+                return positions;
             }
             catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException || exception is JsonException)
             {
                 return new(StringComparer.OrdinalIgnoreCase);
+            }
+        }
+
+        /// <summary>SVGの読み込み完了後に復元する盤表示を取得する。</summary>
+        public static PanelViewState ReadView(string key)
+        {
+            lock (Sync)
+            {
+                return Read().TryGetValue(key, out var settings) ? settings.View : null;
             }
         }
 
@@ -62,7 +91,8 @@ namespace Tatehama_Interlocking_Panel
         {
             lock (Sync)
             {
-                if (!Read().TryGetValue(key, out var placement)) return;
+                if (!Read().TryGetValue(key, out var settings)) return;
+                var placement = settings.Position;
                 if ((long)placement.Right - placement.Left <= 0 || (long)placement.Bottom - placement.Top <= 0) return;
                 placement.Length = Marshal.SizeOf<Placement>();
                 placement.Flags = 0;
@@ -73,7 +103,7 @@ namespace Tatehama_Interlocking_Panel
         }
 
         /// <summary>最小化時も通常位置と復帰後の最大化状態を保存し、設定を置換する。</summary>
-        private static void Save(Window window, string key)
+        private static void Save(Window window, string key, PanelViewState view)
         {
             var placement = new Placement { Length = Marshal.SizeOf<Placement>() };
             IntPtr handle = new WindowInteropHelper(window).Handle;
@@ -88,7 +118,8 @@ namespace Tatehama_Interlocking_Panel
                 try
                 {
                     var positions = Read();
-                    positions[key] = placement;
+                    positions.TryGetValue(key, out var previous);
+                    positions[key] = new WindowSettings { Position = placement, View = view ?? previous?.View };
                     Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath));
                     File.WriteAllText(temporaryPath, JsonSerializer.Serialize(positions, JsonOptions));
                     File.Move(temporaryPath, SettingsPath, true);
@@ -100,6 +131,22 @@ namespace Tatehama_Interlocking_Panel
                     catch (Exception exception) when (exception is IOException || exception is UnauthorizedAccessException) { }
                 }
             }
+        }
+
+        /// <summary>ウィンドウ配置とSVGの表示状態を一緒に保存する設定。</summary>
+        private sealed class WindowSettings
+        {
+            public Placement Position { get; set; }
+            public PanelViewState View { get; set; }
+        }
+
+        /// <summary>SVGの表示モード、倍率とスクロール位置。</summary>
+        internal sealed class PanelViewState
+        {
+            public bool IsFit { get; set; } = true;
+            public double Zoom { get; set; } = 1;
+            public double HorizontalOffset { get; set; }
+            public double VerticalOffset { get; set; }
         }
 
         /// <summary>通常位置をワークスペース座標で保持するWin32のウィンドウ配置。</summary>

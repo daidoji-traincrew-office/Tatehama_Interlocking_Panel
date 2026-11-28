@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -71,7 +72,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 : (debugMode ? "SVGデバッグ - " : "") + GetPanelName(initialPath));
             Width = 1200;
             Height = 800;
-            WindowPositionStore.Track(this, () => WindowPositionStore.SvgKey(debugMode, currentPath ?? initialPath));
+            WindowPositionStore.Track(this, () => WindowPositionStore.SvgKey(debugMode, currentPath ?? initialPath), CaptureView);
+            PreviewKeyDown += ToggleDisplayMode;
             var root = new DockPanel();
             var toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(toolbar, Dock.Top);
@@ -354,7 +356,41 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>全ページを表示領域へ収めるモードかどうか。</summary>
         private bool IsFit => displayMode.SelectedIndex == 0;
 
-        /// <summary>モード変更と再読み込み時に倍率とページ中央の配置を初期化する。</summary>
+        /// <summary>文字入力中以外のFキーでフィット表示と自由表示を切り替える。</summary>
+        private void ToggleDisplayMode(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.F || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None
+                || Keyboard.FocusedElement is TextBoxBase || Keyboard.FocusedElement is PasswordBox || closing) return;
+            displayMode.SelectedIndex = IsFit ? 1 : 0;
+            e.Handled = true;
+        }
+
+        /// <summary>読み込み済みの盤の表示モード、倍率と現在位置を取得する。</summary>
+        private WindowPositionStore.PanelViewState CaptureView()
+        {
+            if (document == null) return null;
+            return new WindowPositionStore.PanelViewState
+            {
+                IsFit = IsFit,
+                Zoom = zoom.Value,
+                HorizontalOffset = viewport.HorizontalOffset,
+                VerticalOffset = viewport.VerticalOffset
+            };
+        }
+
+        /// <summary>保存済みの盤表示を復元し、不正な倍率や位置は初期値へ補正する。</summary>
+        private void RestoreView(WindowPositionStore.PanelViewState view)
+        {
+            displayMode.SelectedIndex = view?.IsFit == false ? 1 : 0;
+            ResetPlacement();
+            if (IsFit || view == null) return;
+            zoom.Value = double.IsFinite(view.Zoom) ? Math.Clamp(view.Zoom, zoom.Minimum, zoom.Maximum) : 1;
+            viewport.UpdateLayout();
+            viewport.ScrollToHorizontalOffset(double.IsFinite(view.HorizontalOffset) ? Math.Max(0, view.HorizontalOffset) : 0);
+            viewport.ScrollToVerticalOffset(double.IsFinite(view.VerticalOffset) ? Math.Max(0, view.VerticalOffset) : 0);
+        }
+
+        /// <summary>表示モードに合わせて倍率とページ中央の配置を初期化する。</summary>
         private void ResetPlacement()
         {
             EndPan();
@@ -572,6 +608,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                 cancellation.Token.ThrowIfCancellationRequested();
                 var loadedDocument = await new SvgPanelLoader().LoadFrozenAsync(fullPath, cancellation.Token);
                 if (closing || closed || version != loadVersion) return;
+                var savedView = string.Equals(currentPath, fullPath, StringComparison.OrdinalIgnoreCase)
+                    ? CaptureView()
+                    : WindowPositionStore.ReadView(WindowPositionStore.SvgKey(debugMode, fullPath));
                 loadedDocument.MakeEditable();
                 ReleasePanelButton();
                 document = loadedDocument;
@@ -589,7 +628,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
                 Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(path));
-                ResetPlacement();
+                RestoreView(savedView);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception exception)
