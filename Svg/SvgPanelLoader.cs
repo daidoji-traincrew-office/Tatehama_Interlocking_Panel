@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
 using System.Xml;
@@ -17,11 +19,54 @@ namespace Tatehama_Interlocking_Panel.Svg
     /// <summary>Inkscapeの階層情報を保ったままSVGをベクターDrawingへ読み込む。</summary>
     public sealed class SvgPanelLoader
     {
+        private static readonly SemaphoreSlim loadGate = new SemaphoreSlim(1, 1);
         private static readonly XNamespace Inkscape = "http://www.inkscape.org/namespaces/inkscape";
 
 
         /// <summary>ファイルを一度だけ解析し、独立して操作できるドキュメントを返す。</summary>
-        public SvgPanelDocument Load(string path)
+        public SvgPanelDocument Load(string path) => LoadCore(path, true);
+
+        /// <summary>専用STAでSVGを解析し、UIへ渡せる凍結描画を返す。</summary>
+        internal async Task<SvgPanelDocument> LoadFrozenAsync(string path, CancellationToken cancellationToken)
+        {
+            await loadGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            var completion = new TaskCompletionSource<SvgPanelDocument>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var thread = new Thread(() =>
+            {
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var result = LoadCore(path, false);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    result.Drawing.Freeze();
+                    completion.TrySetResult(result);
+                }
+                catch (OperationCanceledException) { completion.TrySetCanceled(cancellationToken); }
+                catch (Exception exception) { completion.TrySetException(exception); }
+                finally
+                {
+                    System.Windows.Threading.Dispatcher.CurrentDispatcher.InvokeShutdown();
+                    loadGate.Release();
+                }
+            }) { IsBackground = true, Name = "SVG読み込み" };
+            try
+            {
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+            }
+            catch
+            {
+                loadGate.Release();
+                throw;
+            }
+            // キャンセル後に完了した解析の例外も観測する。
+            _ = completion.Task.ContinueWith(task => { _ = task.Exception; },
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>SVGと描画を解析し、同期読み込み時だけ操作状態を初期化する。</summary>
+        private SvgPanelDocument LoadCore(string path, bool initialize)
         {
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null };
             XDocument xml;
@@ -44,6 +89,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             }
             var elements = xml.Root.DescendantsAndSelf().ToList();
             var originalIds = elements.ToDictionary(e => e, e => (string)e.Attribute("id"));
+            var reservedIds = new HashSet<string>(originalIds.Values.Where(id => !string.IsNullOrEmpty(id)), StringComparer.Ordinal);
             var ids = new HashSet<string>(StringComparer.Ordinal);
             int generated = 0;
             foreach (var element in elements)
@@ -51,7 +97,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 var id = (string)element.Attribute("id");
                 if (string.IsNullOrEmpty(id))
                 {
-                    do { id = "svg_generated_" + ++generated; } while (elements.Any(e => (string)e.Attribute("id") == id));
+                    do { id = "svg_generated_" + ++generated; } while (!reservedIds.Add(id));
                     element.SetAttributeValue("id", id);
                 }
                 if (!ids.Add(id)) throw new InvalidDataException($"IDが重複しています [{id}]");
@@ -124,6 +170,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             foreach (var part in parts.Where(p => p.Drawing != null))
             {
                 part.ParentToWorld = parents.TryGetValue(part.Drawing, out var parentMatrix) ? parentMatrix : Matrix.Identity;
+                if (!IsTransformLabel(part.Label)) continue;
                 var element = elements[part.DrawingOrder];
                 bool hasCenter = Attribute(element, "transform-center-x") != null || Attribute(element, "transform-center-y") != null;
                 Rect bounds = GeometryBounds(part.Drawing, part.ParentToWorld, !hasCenter);
@@ -131,7 +178,7 @@ namespace Tatehama_Interlocking_Panel.Svg
 
                 center.Offset(Number(Attribute(element, "transform-center-x")) * rootScale, -Number(Attribute(element, "transform-center-y")) * rootScale);
                 part.RotationCenter = center;
-                if (IsTransformLabel(part.Label) && !part.ParentToWorld.HasInverse)
+                if (!part.ParentToWorld.HasInverse)
                     messages.Add($"逆変換できないため変形を抑止 [{part.Id}]");
             }
             var layers = parts.Where(p => p.IsLayer).ToList();
@@ -149,7 +196,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             var displayBounds = result.Bounds;
             displayBounds.Union(result.FilterRenderer.GetBounds());
             result.Bounds = displayBounds;
-            result.Initialize();
+            if (initialize) result.Initialize();
             return result;
         }
 
