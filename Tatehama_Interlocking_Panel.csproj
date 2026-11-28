@@ -6,6 +6,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <PanelSvgDirectory>E:\Soft\TATEHAMA_Tools\新連動盤</PanelSvgDirectory>
+    <CreatePanelSvgLink Condition="'$(CreatePanelSvgLink)' == ''">true</CreatePanelSvgLink>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="ServerAddress.example.cs" Condition="Exists('ServerAddress.cs')" />
@@ -25,10 +26,10 @@
     <None Update="Sound\*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <!-- 外部SVGはコピーせず、出力先から編集元フォルダを直接参照する。 -->
-  <Target Name="LinkPanelSvgDirectory" AfterTargets="Build">
+  <Target Name="LinkPanelSvgDirectory" AfterTargets="Build" Condition="'$(CreatePanelSvgLink)' == 'true'">
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\LinkPanelSvgDirectory.ps1&quot; -SourceDirectory &quot;$(PanelSvgDirectory)&quot; -LinkDirectory &quot;$(TargetDir)新連動盤&quot;" />
   </Target>
-  <Target Name="LinkPublishedPanelSvgDirectory" AfterTargets="Publish">
+  <Target Name="LinkPublishedPanelSvgDirectory" AfterTargets="Publish" Condition="'$(CreatePanelSvgLink)' == 'true'">
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\LinkPanelSvgDirectory.ps1&quot; -SourceDirectory &quot;$(PanelSvgDirectory)&quot; -LinkDirectory &quot;$(PublishDir)新連動盤&quot;" />
   </Target>
 </Project>

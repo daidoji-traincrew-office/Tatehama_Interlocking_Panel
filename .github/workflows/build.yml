@@ -1,0 +1,138 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_NAME: TatehamaInterlockingPanel
+
+jobs:
+  calc_version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      app_prefix: ${{ steps.version.outputs.app_prefix }}
+    steps:
+      - name: Calculate version
+        id: version
+        uses: actions/github-script@v7.0.1
+        with:
+          script: |
+            const now = new Date();
+            const parts = new Intl.DateTimeFormat('en-GB', {
+              timeZone: 'Asia/Tokyo',
+              year: 'numeric', month: '2-digit', day: '2-digit',
+              hour: '2-digit', minute: '2-digit', second: '2-digit',
+              hourCycle: 'h23'
+            }).formatToParts(now);
+            const value = type => parts.find(part => part.type === type).value;
+            const today = value('year') + value('month') + value('day');
+            let version = today + value('hour') + value('minute') + value('second');
+            if (context.ref === 'refs/heads/main') {
+              let sequence = 1;
+              try {
+                const { data } = await github.rest.repos.getLatestRelease(context.repo);
+                const match = /^v1\.0\.(\d{8})\.(\d+)$/.exec(data.tag_name);
+                if (match && match[1] === today) {
+                  sequence = Number(match[2]) + 1;
+                }
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+              version = `v1.0.${today}.${sequence}`;
+            }
+            core.setOutput('version', version);
+            core.setOutput('app_prefix', `${process.env.APP_NAME}_${version.replaceAll('.', '-')}`);
+
+  build:
+    runs-on: windows-latest
+    needs: calc_version
+    strategy:
+      matrix:
+        standalone: [false, true]
+        dev: [false, true]
+    env:
+      APP_VERSION: ${{ needs.calc_version.outputs.version }}
+      ZIP_FILE_BASE: ${{ needs.calc_version.outputs.app_prefix }}${{ matrix.dev && '_dev' || '' }}${{ matrix.standalone && '_standalone' || '' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.2.2
+      - name: Write server configuration
+        uses: actions/github-script@v7.0.1
+        env:
+          SERVER_ADDRESS: ${{ secrets.SERVER_ADDRESS }}
+          SERVER_ADDRESS_DEV: ${{ secrets.SERVER_ADDRESS_DEV }}
+          IS_DEV: ${{ matrix.dev }}
+        with:
+          script: |
+            const fs = require('fs');
+            const isDev = process.env.IS_DEV === 'true';
+            const address = isDev ? process.env.SERVER_ADDRESS_DEV : process.env.SERVER_ADDRESS;
+            if (!address) throw new Error(`Missing ${isDev ? 'SERVER_ADDRESS_DEV' : 'SERVER_ADDRESS'} secret.`);
+            fs.writeFileSync('ServerAddress.cs', [
+              'namespace Tatehama_Interlocking_Panel;',
+              '/// <summary>ビルド時に設定する接続先とバージョン。</summary>',
+              'public static class ServerAddress',
+              '{',
+              '    /// <summary>接続先のサーバーアドレス。</summary>',
+              `    public static string SignalAddress => ${JSON.stringify(address)};`,
+              '    /// <summary>共用するバージョン情報。</summary>',
+              `    public static string Version => ${JSON.stringify(process.env.APP_VERSION)};`,
+              '    /// <summary>デバッグ接続を使用するかどうか。</summary>',
+              `    public static bool IsDebug => ${isDev};`,
+              '}',
+              ''
+            ].join('\n'));
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4.3.1
+        with:
+          dotnet-version: '8.0.x'
+      - name: Select .NET 8 SDK
+        shell: pwsh
+        run: |
+          '{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}' | Set-Content global.json
+      - name: Publish
+        shell: pwsh
+        run: >-
+          dotnet publish Tatehama_Interlocking_Panel.csproj
+          -c Release -r win-x64 -o ./out
+          -p:PublishSingleFile=true -p:CreatePanelSvgLink=false
+          --self-contained ${{ matrix.standalone }}
+      - name: Zip binaries
+        shell: pwsh
+        run: Compress-Archive -Path ./out/* -DestinationPath "$env:ZIP_FILE_BASE.zip"
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: ${{ env.ZIP_FILE_BASE }}
+          path: ${{ env.ZIP_FILE_BASE }}.zip
+
+  release:
+    runs-on: ubuntu-latest
+    needs: [calc_version, build]
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4.2.1
+        with:
+          path: out
+          merge-multiple: true
+      - name: Create release
+        uses: softprops/action-gh-release@v2.2.1
+        with:
+          tag_name: ${{ needs.calc_version.outputs.version }}
+          target_commitish: ${{ github.sha }}
+          make_latest: ${{ github.ref == 'refs/heads/main' }}
+          prerelease: ${{ github.ref != 'refs/heads/main' }}
+          fail_on_unmatched_files: true
+          files: out/*.zip
