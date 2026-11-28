@@ -28,6 +28,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly ComboBox sounds = new ComboBox { Width = 190, Margin = new Thickness(4) };
         private readonly Slider zoom = new Slider { Minimum = 0.1, Maximum = 5, Value = 1, Width = 220, TickFrequency = 0.1 };
         private readonly ComboBox displayMode = new ComboBox { Width = 80, Margin = new Thickness(4), ItemsSource = new[] { "フィット", "自由" }, SelectedIndex = 0 };
+        private readonly Border loadingOverlay = new Border { Visibility = Visibility.Collapsed, Background = Brushes.Transparent };
         private readonly ScrollViewer viewport = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -170,7 +171,22 @@ namespace Tatehama_Interlocking_Panel.Svg
             viewport.LostMouseCapture += (_, _) => EndPan();
             viewport.PreviewMouseWheel += ZoomAtPointer;
             Deactivated += (_, _) => EndPan();
-            root.Children.Add(viewport);
+            var loadingMessage = new StackPanel();
+            loadingMessage.Children.Add(new TextBlock { Text = "読み込み中", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 12) });
+            loadingMessage.Children.Add(new ProgressBar { IsIndeterminate = true, Width = 220, Height = 8 });
+            loadingOverlay.Child = new Border
+            {
+                Background = Brushes.White,
+                Padding = new Thickness(24),
+                CornerRadius = new CornerRadius(4),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = loadingMessage
+            };
+            var displayHost = new Grid();
+            displayHost.Children.Add(viewport);
+            displayHost.Children.Add(loadingOverlay);
+            root.Children.Add(displayHost);
             Content = root;
             audio.PlaybackFailed += exception => MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
             Closing += async (_, e) =>
@@ -181,6 +197,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 closing = true;
                 loadVersion++;
                 loadCancellation?.Cancel();
+                loadCancellation = null;
+                SetLoading(false);
                 IsEnabled = false;
                 var release = pendingRelease;
                 if (release == null) ReleasePanelButton();
@@ -546,10 +564,15 @@ namespace Tatehama_Interlocking_Panel.Svg
             using var cancellation = new CancellationTokenSource();
             loadCancellation = cancellation;
             int version = ++loadVersion;
+            ReleasePanelButton();
+            EndPan();
+            SetLoading(true);
             try
             {
                 string fullPath = Path.GetFullPath(path);
                 Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(fullPath));
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                cancellation.Token.ThrowIfCancellationRequested();
                 var loadedDocument = await new SvgPanelLoader().LoadFrozenAsync(fullPath, cancellation.Token);
                 if (closing || closed || version != loadVersion) return;
                 loadedDocument.MakeEditable();
@@ -576,12 +599,24 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 if (closing || closed || version != loadVersion) return;
                 Title = document == null ? WindowTitle.Create("準備中") : WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(currentPath));
+                SetLoading(false);
                 MessageBox.Show(this, exception.Message, "SVG読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                if (version == loadVersion) loadCancellation = null;
+                if (version == loadVersion)
+                {
+                    loadCancellation = null;
+                    SetLoading(false);
+                }
             }
+        }
+
+        /// <summary>読み込み中の盤を半透明にし、操作を遮る進捗表示を切り替える。</summary>
+        private void SetLoading(bool loading)
+        {
+            image.Opacity = loading ? 0.45 : 1;
+            loadingOverlay.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>SVGファイル名から駅番号を除き、駅名と用途名をそのまま繋げる。</summary>
