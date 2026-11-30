@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace Tatehama_Interlocking_Panel.Communication;
@@ -16,6 +17,31 @@ public sealed class ReceiveState
     private JsonElement _signals = JsonSerializer.SerializeToElement(Array.Empty<object>());
     private long _dataCount;
     private long _signalCount;
+    private long? _lastDataReceiveTimestamp;
+    private long? _lastSignalReceiveTimestamp;
+
+    /// <summary>設備と信号の定時情報がどちらも5秒未満の受信間隔か取得する。</summary>
+    public bool HasRecentScheduledData
+    {
+        get
+        {
+            lock (_sync)
+                return _lastDataReceiveTimestamp is long dataTimestamp
+                    && _lastSignalReceiveTimestamp is long signalTimestamp
+                    && Stopwatch.GetElapsedTime(dataTimestamp) < TimeSpan.FromSeconds(5)
+                    && Stopwatch.GetElapsedTime(signalTimestamp) < TimeSpan.FromSeconds(5);
+        }
+    }
+
+    /// <summary>接続成立から両系統の初回受信まで5秒の猶予を設ける。</summary>
+    public void StartScheduledReceiveMonitoring()
+    {
+        lock (_sync)
+        {
+            _lastDataReceiveTimestamp = Stopwatch.GetTimestamp();
+            _lastSignalReceiveTimestamp = _lastDataReceiveTimestamp;
+        }
+    }
 
     /// <summary>通信スレッドから受信後に通知する。</summary>
     public event Action<ReceiveSnapshot>? Changed;
@@ -36,6 +62,8 @@ public sealed class ReceiveState
             _signals = JsonSerializer.SerializeToElement(Array.Empty<object>());
             _dataCount = 0;
             _signalCount = 0;
+            _lastDataReceiveTimestamp = null;
+            _lastSignalReceiveTimestamp = null;
             snapshot = CreateSnapshot();
         }
         Changed?.Invoke(snapshot);
@@ -54,6 +82,7 @@ public sealed class ReceiveState
                     _properties[property.Name] = property.Value.Clone();
             }
             _dataCount++;
+            _lastDataReceiveTimestamp = Stopwatch.GetTimestamp();
             snapshot = CreateSnapshot();
         }
         Changed?.Invoke(snapshot);
@@ -68,6 +97,7 @@ public sealed class ReceiveState
         {
             _signals = payload.Clone();
             _signalCount++;
+            _lastSignalReceiveTimestamp = Stopwatch.GetTimestamp();
             snapshot = CreateSnapshot();
         }
         Changed?.Invoke(snapshot);

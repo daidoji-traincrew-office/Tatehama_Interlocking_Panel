@@ -150,7 +150,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                     document.SetLight(layer, "TrackLight", !enabled ? 0 : Boolean(track, "On") ? 2 : Boolean(track, "Lock") ? 1 : 0);
                     mapped = true;
                 }
-                if (operations.Contains("OtherLight") || operations.Contains("AcrylicLight")) mapped |= ApplyLight(layer, name, snapshot);
+                if (!IsCableFailure(name) && (operations.Contains("OtherLight") || operations.Contains("AcrylicLight"))) mapped |= ApplyLight(layer, name, snapshot);
                 if (operations.Contains("NumberWindow") && values.TryGetValue("Retsubans/" + name, out var number))
                 {
                     document.SetNumberWindowText(layer, Text(number, "Retsuban") ?? "", patterns);

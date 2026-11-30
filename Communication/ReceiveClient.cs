@@ -144,6 +144,7 @@ public sealed class ReceiveClient : IAsyncDisposable
                     connection.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
                     SetStatus("接続中");
                     await connection.StartAsync(cancellationToken);
+                    State.StartScheduledReceiveMonitoring();
                     _reconnectAttemptCount = 0;
                     _connection = connection;
                     SetStatus("接続済み");
