@@ -171,7 +171,7 @@ dotnet run --project Tests/SvgSmoke/SvgSmoke.csproj -c Release -- Samples/Illumi
 灯のラベルが付いた図形に、例えば `data-button-color="PW"` を付ける。初期表示用の `fill` は非点灯色に合わせる。点灯切替はその図形の色記号を参照し、元のfillや上下の部位から色を決めない。Inkscapeで編集する場合はXMLエディターでこの属性を編集する。
 未知の記号、未定義の参照、重複した色定義、不正な色値は読み込みエラー。属性未指定の旧SVGは従来どおり単灯Y・上R・下Gで動作する。
 
-上下分割の標準GPWは、正面から上G（緑）／下PW（ピュアホワイト）。[本人の確認](https://github.com/TakumiteTudo/hane-fuwa-relay/pull/8#issuecomment-7311300888)に合わせ、各灯の色宣言と初期fillを変更した。任意色の指定と、属性を省略した旧SVGの単灯Y・上R・下Gは維持する。
+上下分割の標準GPWは、正面から上G（緑）／下PW（ピュアホワイト）。この仕様に合わせ、各灯の色宣言と初期fillを変更した。任意色の指定と、属性を省略した旧SVGの単灯Y・上R・下Gは維持する。
 
 長方形の公称寸法は横22・縦18であり、22×18 SVG単位を意味しない。既存の `DEMO_ILLUMINATED_SPLIT` を同じ公称寸法の表示基準とし、単灯長方形を同じ描画縮尺・外形に揃えた。公称比から一様な倍率への換算はしていない。既存の単灯18×18と分割本体の形状は維持する。互換性のため長方形の架空名 `DEMO_ILLUMINATED_SINGLE_18_22` は変更しない。
 
