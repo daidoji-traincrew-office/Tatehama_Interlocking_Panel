@@ -56,6 +56,9 @@ namespace Tatehama_Interlocking_Panel.Svg
         public bool KeyVisible { get; internal set; } = true;
         /// <summary>ボタンの押下状態。</summary>
         public bool ButtonPressed { get; internal set; }
+        public bool ButtonLamp { get; internal set; }
+        public bool ButtonUpperLamp { get; internal set; }
+        public bool ButtonLowerLamp { get; internal set; }
         /// <summary>軌道表示灯の操作状態。</summary>
         public int TrackLight { get; internal set; } = -1;
         /// <summary>アクリル表示灯の操作状態。</summary>
@@ -70,7 +73,8 @@ namespace Tatehama_Interlocking_Panel.Svg
     public sealed class SvgPanelDocument
     {
         /// <summary>操作対象とするラベルの一覧。</summary>
-        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "AcrylicLight", "NumberWindow" };
+        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "AcrylicLight", "NumberWindow", "ButtonLamp", "ButtonUpperLamp", "ButtonLowerLamp" };
+        public static readonly string[] ButtonLampLabels = { "ButtonLamp", "ButtonUpperLamp", "ButtonLowerLamp" };
         private static readonly Brush[] TrackLightBrushes = { CreateLightBrush("#42484B"), CreateLightBrush("#DBFAB1"), CreateLightBrush("#FF8C8C") };
         private static readonly Brush[] OtherLightBrushes = { TrackLightBrushes[0], CreateLightBrush("#9CFA4E"), CreateLightBrush("#FEC9B1"), TrackLightBrushes[2], TrackLightBrushes[1] };
         private static readonly Brush[] AcrylicRedLightBrushes = { CreateLightBrush("#6E3A3A"), CreateLightBrush("#FF6A5E") };
@@ -221,6 +225,22 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             states[layer].ButtonPressed = pressed;
             ApplyTransform(layer, "Button", 0, pressed ? 0.8 : 1);
+        }
+
+        /// <summary>点灯式ボタンの一灯だけを変更する。押下・他の灯室・文字は変更しない。</summary>
+        public void SetButtonLamp(SvgPart layer, string label, bool lit)
+        {
+            var state = states[layer];
+            string color;
+            switch (label)
+            {
+                case "ButtonLamp": state.ButtonLamp = lit; color = lit ? "#FFE68A" : "#8B8055"; break;
+                case "ButtonUpperLamp": state.ButtonUpperLamp = lit; color = lit ? "#FF8D84" : "#6D3D3B"; break;
+                case "ButtonLowerLamp": state.ButtonLowerLamp = lit; color = lit ? "#B9F27A" : "#455841"; break;
+                default: throw new ArgumentException("点灯式ボタンの灯室ラベルではありません。", nameof(label));
+            }
+            var brush = CreateLightBrush(color);
+            foreach (var part in GetOperations(layer).Where(p => p.Label == label)) Paint(part.Drawing, brush);
         }
 
         /// <summary>表示灯の塗りを変更する。線の塗りは保持する。</summary>

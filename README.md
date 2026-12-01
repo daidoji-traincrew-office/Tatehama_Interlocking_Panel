@@ -66,7 +66,7 @@ TH70の確認済み設備名を `SvgPanelController` で対応付ける。軌道
 `SvgDrawingView` と `SvgFilterDefinition` / `SvgFilterPixels` / `SvgFilterRenderer` が表示、影・ぼかしを処理する。
 再利用時は `SvgPanelDocument.Draw(DrawingContext, pixelsPerUnit)` で描画する。
 
-6種類の動作ラベル、複数部品、独立した回転中心、鍵の表示、ボタン80%、表示灯の色変更に対応する。
+既存6種類と点灯式ボタン用3種類の動作ラベル、複数部品、独立した回転中心、鍵の表示、ボタン80%、表示灯の色変更に対応する。
 親子両方の変形ラベルは外側を優先し、二重変形を抑止する。PNG等のimage要素は除外する。
 同じ描画状態への再設定を省略し、影・ぼかしの画像は変更された対象だけ再生成する。表示倍率の変更時は解像度に合わせて再生成する。
 詳細とフィルターの制約は Samples/README.md を参照。
@@ -124,7 +124,7 @@ JSONの `Characters` は1文字から7行の配列への対応。各行は左か
 `Fallback` も同じ7行形式。文字はUnicodeスカラー単位で扱う。
 `SvgPanelDocument.SetNumberWindowText` と `NumberWindowCharacterPatterns` は編集画面から独立して使用できる。
 
-## 点灯式ボタンの通信基礎（SVG統合前）
+## 点灯式ボタンの基礎と仮SVG
 
 角型点灯式ボタン（単灯・上下分割）の通信契約を追加した。
 `PanelOperation.IlluminatedButton(name, pressed)` を既存の
@@ -139,7 +139,11 @@ JSONの `Characters` は1文字から7行の配列への対応。各行は左か
 未受信や不正な形はfalseを返すため、操作・表示の可否を呼び出し元で判定する。
 既存着点ボタンの `PanelOperation.Button` と `PhysicalButtons` / `Lamps` は変更していない。
 
-この段階ではSVG素材、部品照合、表示、クリック処理への配線は行わない。
+仮SVG `Samples/IlluminatedButtons.svg` を追加し、部品照合・表示・押下／解放へ配線した。
+単灯は `ButtonLamp`、上下分割は `ButtonUpperLamp` / `ButtonLowerLamp` を `Button` 内へ配置する。
+受信の種別とSVGの灯構成が一致する設備だけを操作できる。旧ボタンへの代替送信は行わない。
+正式素材への置換と実サーバー接続は未完了のため、引き続き基礎段階とする。
+公開参考出典、既存ひな形への追加方法、Windowsでの描画試験は [Samples/README.md](Samples/README.md#角型点灯式ボタンの仮部品) を参照。
 設備名は将来のマスターに従って設定する。対応サーバーと設備登録がそろうまで実設備では使用しない。
 旧サーバーは新メソッドを持たないため、既存ボタンへの代替送信は行わない。
 通信基礎のテストはWindows以外でも実行できる。

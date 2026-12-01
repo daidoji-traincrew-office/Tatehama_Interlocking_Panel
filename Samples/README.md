@@ -98,3 +98,58 @@ PNGを除いたひな形とサンプルをInkscapeの白背景・幅1600px出力
 入れ子文字の座標配列と途中の片軸絶対座標は補正対象外とし、ログを表示してライブラリの描画を使用する。
 入れ子tspan単体の動作ラベルによる操作は未対応。textまたは親グループ単位で操作する。
 入れ子tspanのopacityは塗り・線の透過率へ反映する。文字が重なる場合はグループ全体のopacityと差が出るため、対象をログへ表示する。
+
+
+## 角型点灯式ボタンの仮部品
+
+`IlluminatedButtons.svg` はTRAIN CREWシミュレーション用の独自作図による仮素材。
+単灯は角形の黒い枠と一面の透光部、上下分割は角形の枠と中央の境界を参考にした。
+参考画像の埋込み・トレース・転載はしていない。寸法・色・字体・押下の80%縮小は操作確認用の仮設定で、実物の再現精度を保証しない。
+
+公開参考（IDEC公式製品ページ、2026-12-01参照）:
+
+- [MA2L-A5141Y](https://www.idec.com/ja-jp/switches-indicator-lights/switches-pushbuttons/22mm-25mm-30mm-switches/ma-series/ma2l-a5141y): 正方形の枠と単一の照光面。
+- [MA3L-A6342PWPW](https://www.idec.com/ja-jp/switches-indicator-lights/switches-pushbuttons/22mm-25mm-30mm-switches/ma-series/ma3l-a6342pwpw): 長方形の枠と二分割の照光面。
+
+参考品の電気仕様や保持動作は採用しない。本実装は押下／解放を送り、サーバーの既存自動復帰に従う。
+設備名は架空の `DEMO_ILLUMINATED_SINGLE` / `DEMO_ILLUMINATED_SPLIT`。実設備名・運用マスターへの登録は含まない。
+
+| 部位 | Inkscapeラベル | 動作 |
+| --- | --- | --- |
+| 可動面のグループ | `Button` | 押下で縮小、解放で復元 |
+| 単灯の透光面 | `ButtonLamp` | `IsLit` のみで点消灯 |
+| 分割の上面 | `ButtonUpperLamp` | `UpperIsLit` のみで点消灯 |
+| 分割の下面 | `ButtonLowerLamp` | `LowerIsLit` のみで点消灯 |
+
+単灯レイヤーは `Button` + `ButtonLamp`、分割レイヤーは `Button` + 上下2灯を持つ。
+文字は灯のラベル付き図形の外側に置き、点消灯による文字色変更を避ける。
+受信値の種別と構成が不一致なら送信しない。従来の `Button` だけのレイヤーは従来どおり着点ボタンとして動作する。
+
+### 既存ひな形への追加
+
+既存レイヤーの下に仮部品欄を追加し、ページの高さを広げる。幅620以上、単位なしのheightとviewBoxを持つひな形が対象。
+同じファイルに保存する場合は `.before-illuminated-日時.svg` を作ってから更新する。二重追加とID重複は拒否する。
+
+```powershell
+powershell -File Build/AddIlluminatedButtonsToTemplate.ps1 -TemplatePath "C:\作業\ひな形.svg" -OutputPath "C:\作業\ひな形.svg"
+```
+
+既存ひな形本体はリポジトリに含めず、この追加スクリプトと独立サンプルを配布する。
+
+### 検証と表示
+
+Windowsの.NET 8 SDKで実行する。描画PNGの出力先はリポジトリ外を指定する。
+
+```powershell
+dotnet test Tests/Communication.Tests.csproj -c Release
+dotnet run --project Tests/SvgSmoke/SvgSmoke.csproj -c Release -- Samples/IlluminatedButtons.svg C:\Temp\illuminated-smoke
+dotnet run --project Tests/SvgSmoke/SvgSmoke.csproj -c Release -- "C:\作業\ひな形.svg" C:\Temp\template-smoke
+# 実際のSVGデバッグ画面を手動モードで開く（通信接続は開始しない）
+dotnet run --project Tests/SvgSmoke/SvgSmoke.csproj -c Release -- Samples/IlluminatedButtons.svg --show
+```
+
+画面上で面を押して離し、右側の「単灯 点灯」「上灯 点灯」「下灯 点灯」を個別に切り替える。
+`--show` なしの試験は実SVGローダー、WPF描画、受信状態、コントローラー、当たり判定を使う。
+上下4通り、押下・解放前後の描画復元、灯の独立、送信DTO、型不一致時の抑止、既存ボタン互換を検証する。
+実ウィンドウのマウスイベント・ネットワーク・SignalRサーバー・認証・サーバースケジューラーはこの試験の境界外。
+2026-12-01にローカルの既存ひな形への追記とWPF描画も検証した。実画面は起動したが、Computer Useのアプリ承認がタイムアウトしたため、画面上の手動操作は未確認。

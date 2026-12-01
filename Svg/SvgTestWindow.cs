@@ -264,7 +264,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 var operation = controller.CreateOperation(layer, right, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 if (operation == null) return;
-                if (operation.Collection == "PhysicalButtons")
+                if (operation.Collection == "PhysicalButtons" || operation.Collection == "IlluminatedButtons")
                 {
                     if (!image.CaptureMouse()) return;
                     pressedLayer = layer;
@@ -604,6 +604,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 document.SetLight(layer, "TrackLight", 0);
                 document.SetLight(layer, "OtherLight", 0);
                 document.SetLight(layer, "AcrylicLight", 0);
+                foreach (string label in SvgPanelDocument.ButtonLampLabels) document.SetButtonLamp(layer, label, false);
                 document.SetNumberWindowPattern(layer, NumberWindowPattern.Off);
             }
         }
@@ -632,6 +633,12 @@ namespace Tatehama_Interlocking_Panel.Svg
             var state = document.GetState(layer);
             if (operations.Any(p => p.Label == "KeyLever_Key")) AddToggle("キー表示", state.KeyVisible, value => SetManualKeyVisible(layer, value), layer);
             if (operations.Any(p => p.Label == "Button")) AddToggle("ボタン押下", state.ButtonPressed, value => SetManualButton(layer, value), layer);
+            foreach (string label in SvgPanelDocument.ButtonLampLabels.Where(label => operations.Any(p => p.Label == label)))
+            {
+                bool lit = label == "ButtonLamp" ? state.ButtonLamp : label == "ButtonUpperLamp" ? state.ButtonUpperLamp : state.ButtonLowerLamp;
+                string caption = label == "ButtonLamp" ? "単灯" : label == "ButtonUpperLamp" ? "上灯" : "下灯";
+                AddToggle(caption + " 点灯", lit, value => document.SetButtonLamp(layer, label, value), layer);
+            }
             foreach (var label in new[] { "TrackLight", "OtherLight", "AcrylicLight" }.Where(label => operations.Any(p => p.Label == label)))
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
@@ -703,7 +710,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateState(SvgPart layer)
         {
             var state = document.GetState(layer);
-            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\nAcrylicLight {(state.AcrylicLight < 0 ? "初期色" : state.AcrylicLight == 0 ? "消灯" : "点灯")}\nNumberWindow {state.NumberWindow?.ToString() ?? "任意パターン"}\n入れ子の変形は外側優先。詳細はログ参照。";
+            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed} / 単灯 {state.ButtonLamp} / 上 {state.ButtonUpperLamp} / 下 {state.ButtonLowerLamp}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\nAcrylicLight {(state.AcrylicLight < 0 ? "初期色" : state.AcrylicLight == 0 ? "消灯" : "点灯")}\nNumberWindow {state.NumberWindow?.ToString() ?? "任意パターン"}\n入れ子の変形は外側優先。詳細はログ参照。";
         }
     }
 }

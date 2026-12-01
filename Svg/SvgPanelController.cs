@@ -15,6 +15,18 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly Dictionary<SvgPart, string[]> labels;
         private readonly Dictionary<string, JsonElement> values = new();
         private readonly List<string> messages = new();
+        private readonly Dictionary<string, IlluminatedButtonState> illuminated = new();
+
+        private bool IsIlluminatedLayer(SvgPart layer) => layer != null && labels[layer].Any(SvgPanelDocument.ButtonLampLabels.Contains);
+
+        private bool MatchesIlluminatedKind(SvgPart layer, IlluminatedButtonState state)
+        {
+            var parts = labels[layer];
+            if (!parts.Contains("Button")) return false;
+            return state.Kind == IlluminatedButtonKind.Single
+                ? parts.Contains("ButtonLamp") && !parts.Contains("ButtonUpperLamp") && !parts.Contains("ButtonLowerLamp")
+                : !parts.Contains("ButtonLamp") && parts.Contains("ButtonUpperLamp") && parts.Contains("ButtonLowerLamp");
+        }
         private static readonly Regex trackPointConditions = new Regex(@"\A(?:W(?<point>[^WNR]+?)(?<state>[NR]))+\z", RegexOptions.CultureInvariant);
         private static readonly Regex remoteLeverStation = new Regex(@"\ATH[0-9]+-(?=TH[0-9]+_)", RegexOptions.CultureInvariant);
 
@@ -64,6 +76,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>不変の受信スナップショットをUIスレッドで表示する。</summary>
         public void Apply(ReceiveSnapshot snapshot, bool playSounds = true)
         {
+            var previousIlluminated = new Dictionary<string, IlluminatedButtonState>(illuminated);
+            illuminated.Clear();
             var previousValues = new Dictionary<string, JsonElement>(values);
             values.Clear();
             foreach (string collection in new[] { "TrackCircuits", "Points", "PhysicalLevers", "PhysicalKeyLevers", "PhysicalButtons", "Retsubans" })
@@ -99,9 +113,23 @@ namespace Tatehama_Interlocking_Panel.Svg
                     document.SetKeyVisible(layer, Boolean(keyLever, "IsKeyInserted"));
                     mapped = true;
                 }
-                if (operations.Contains("Button") && values.TryGetValue("PhysicalButtons/" + name, out var button))
+                if (!IsIlluminatedLayer(layer) && operations.Contains("Button") && values.TryGetValue("PhysicalButtons/" + name, out var button))
                 {
                     document.SetButtonPressed(layer, Integer(button, "IsRaised") == 1);
+                    mapped = true;
+                }
+                if (IsIlluminatedLayer(layer) && IlluminatedButtonState.TryRead(snapshot, name, out var litButton) && MatchesIlluminatedKind(layer, litButton))
+                {
+                    illuminated[name] = litButton;
+                    document.SetButtonPressed(layer, litButton.IsPressed);
+                    if (litButton.Kind == IlluminatedButtonKind.Single) document.SetButtonLamp(layer, "ButtonLamp", litButton.IsLit.Value);
+                    else
+                    {
+                        document.SetButtonLamp(layer, "ButtonUpperLamp", litButton.UpperIsLit.Value);
+                        document.SetButtonLamp(layer, "ButtonLowerLamp", litButton.LowerIsLit.Value);
+                    }
+                    if (playSounds && previousIlluminated.TryGetValue(name, out var before) && before.IsPressed != litButton.IsPressed)
+                        Sound(litButton.IsPressed ? "push" : "pull", 12);
                     mapped = true;
                 }
                 if (operations.Contains("TrackLight") && TryLayerTrack(name, out var track, out bool enabled))
@@ -216,6 +244,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>操作部品に対応する同名設備を受信済みか判定する。</summary>
         public bool HasReceivedOperation(SvgPart layer)
         {
+            if (IsIlluminatedLayer(layer)) return illuminated.TryGetValue(layer.Label ?? "", out var state) && MatchesIlluminatedKind(layer, state);
             return HasPartValue(layer, "Lever_Handle", "PhysicalLevers")
                 || HasPartValue(layer, "KeyLever_Handle", "PhysicalKeyLevers")
                 || HasPartValue(layer, "KeyLever_Key", "PhysicalKeyLevers")
@@ -227,6 +256,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             if (layer == null) return null;
             string name = layer.Label ?? "";
+            if (IsIlluminatedLayer(layer))
+                return HasReceivedOperation(layer) ? PanelOperation.IlluminatedButton(name, !release) : null;
             if (HasPartValue(layer, "Button", "PhysicalButtons")) return PanelOperation.Button(name, !release);
             name = GetLeverName(name);
             if (!release && (HasPartValue(layer, "KeyLever_Handle", "PhysicalKeyLevers") || HasPartValue(layer, "KeyLever_Key", "PhysicalKeyLevers")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever))
@@ -253,7 +284,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             bool mapped = document.Layers.Any(layer => (collection switch
             {
                 "PhysicalLevers" => GetLeverName(layer.Label) == name && labels[layer].Contains("Lever_Handle"),
-                "PhysicalButtons" => layer.Label == name && labels[layer].Contains("Button"),
+                "PhysicalButtons" => layer.Label == name && !IsIlluminatedLayer(layer) && labels[layer].Contains("Button"),
                 "PhysicalKeyLevers" => GetLeverName(layer.Label) == name && (labels[layer].Contains("KeyLever_Handle") || labels[layer].Contains("KeyLever_Key")),
                 _ => false
             }));
