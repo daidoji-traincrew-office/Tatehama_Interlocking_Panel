@@ -11,10 +11,13 @@ internal static class ButtonGeometryChecks
         var square = document.Layers.Single(p => p.Label == "DEMO_ILLUMINATED_SINGLE_18_18");
         SvgPart Frame(SvgPart layer) => layer.Children.First(p => p.ElementName == "rect");
         Rect FrameBounds(SvgPart layer, bool stroke) => Bounds(Frame(layer).Drawing, Frame(layer).ParentToWorld, stroke);
-        check(FrameBounds(square, false).Size == new Size(18, 18), "existing 18 x 18 frame is preserved in document coordinates");
-        check(FrameBounds(rectangle, false).Size == new Size(128, 96), "nominal 22 x 18 single uses the reference drawing dimensions");
-        check(FrameBounds(rectangle, false).Size == FrameBounds(split, false).Size, "single and split geometry match after parent transforms");
-        check(FrameBounds(rectangle, true).Size == new Size(130, 98) && FrameBounds(rectangle, true).Size == FrameBounds(split, true).Size, "single and split stroke-inclusive outlines match");
+        const double unitsPerMm = 3 / 2.54;
+        bool Near(double a, double b) => Math.Abs(a - b) < 0.0001;
+        bool SizeIs(Rect bounds, double w, double h) => Near(bounds.Width, w) && Near(bounds.Height, h);
+        check(SizeIs(FrameBounds(square, false), 18 * unitsPerMm, 18 * unitsPerMm), "nominal 18 mm square uses the digit pitch scale");
+        check(SizeIs(FrameBounds(rectangle, false), 22 * unitsPerMm, 18 * unitsPerMm), "nominal 22 x 18 mm single uses the digit pitch scale");
+        check(SizeIs(FrameBounds(split, false), FrameBounds(rectangle, false).Width, FrameBounds(rectangle, false).Height), "single and split geometry match after parent transforms");
+        check(SizeIs(FrameBounds(rectangle, true), FrameBounds(split, true).Width, FrameBounds(split, true).Height), "single and split painted outlines match");
         var upper = document.GetOperations(split).Single(p => p.Label == "ButtonUpperLamp");
         var lower = document.GetOperations(split).Single(p => p.Label == "ButtonLowerLamp");
         var greenOff = Color("#455841");
@@ -24,10 +27,17 @@ internal static class ButtonGeometryChecks
         foreach (var layer in new[] { square, rectangle, split })
         {
             var before = FrameBounds(layer, true);
+            var face = document.GetOperations(layer).Single(p => p.Label == "Button");
+            var releasedFace = Bounds(face.Drawing, face.ParentToWorld, true);
             check(hit.HitTest(new Point(before.X + before.Width / 2, before.Y + before.Height / 2)) == layer, "inserted operation area hits the intended button");
             foreach (bool pressed in new[] { true, false })
             {
                 document.SetButtonPressed(layer, pressed);
+                var currentFace = Bounds(face.Drawing, face.ParentToWorld, true);
+                double ratio = pressed ? 0.95 : 1;
+                check(SizeIs(currentFace, releasedFace.Width * ratio, releasedFace.Height * ratio), "illuminated face scales to 95 percent and restores");
+                check(Near(currentFace.X + currentFace.Width / 2, releasedFace.X + releasedFace.Width / 2)
+                    && Near(currentFace.Y + currentFace.Height / 2, releasedFace.Y + releasedFace.Height / 2), "press preserves face center after parent transforms");
                 foreach (var lamp in document.GetOperations(layer).Where(p => SvgPanelDocument.ButtonLampLabels.Contains(p.Label)))
                     document.SetButtonLamp(layer, lamp.Label, pressed);
                 check(FrameBounds(layer, true) == before, "press/release and lamps preserve the reference outer frame");

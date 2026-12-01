@@ -58,6 +58,7 @@ internal static class ColorFallbackChecks
                         string expected = label == "Both" || lamp.Label == label ? defaults[lamp.Label][lit ? 1 : 0] : (lit ? "#FF8D84" : "#6D3D3B");
                         var colors = ButtonPaletteChecks.Fills(lamp.Drawing).ToArray();
                         check(colors.Length > 0 && colors.All(c => c == (Color)ColorConverter.ConvertFromString(expected)), error + ": only the invalid lamp uses its device default");
+                        check(ButtonPaletteChecks.Strokes(lamp.Drawing).All(b => b.Color == (Color)ColorConverter.ConvertFromString(expected)), error + ": lamp stroke follows the fallback or valid fill");
                     }
                 }
                 Verify(false);

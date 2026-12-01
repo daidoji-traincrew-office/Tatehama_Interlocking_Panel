@@ -26,6 +26,7 @@ internal static class Program
         string output = Path.GetFullPath(args[1]);
         Directory.CreateDirectory(output);
         ButtonPaletteChecks.Run(path, output, Check);
+        DigitScaleChecks.Run(path, Check);
         var document = new SvgPanelLoader().Load(path);
         var single = document.Layers.Single(layer => layer.Label == "DEMO_ILLUMINATED_SINGLE");
         var split = document.Layers.Single(layer => layer.Label == "DEMO_ILLUMINATED_SPLIT");
@@ -69,20 +70,24 @@ internal static class Program
             document.SetButtonPressed(single, false);
             Check(released.SequenceEqual(Render()), "single release restores rendering");
         }
-        int sounds = 0;
-        controller.SoundRequested += _ => sounds++;
+        var sounds = new List<string>();
+        controller.SoundRequested += sounds.Add;
         Apply(false, false, false);
         Apply(false, true, true);
-        Check(sounds == 0, "lamp-only updates are silent");
+        Check(sounds.Count == 0, "lamp-only updates are silent");
         Apply(true, true, true);
         Apply(true, true, true);
         Apply(false, true, true);
-        Check(sounds == 2, "press and release sound once each");
+        Check(sounds.SequenceEqual(new[] { "pressButton.wav", "releaseButton.wav" }), "CTCP press and release sounds occur once each");
+        foreach (var pair in new[] {
+            ("pressButton.wav", "1B657A4F820565D710B776340D9FF115AA0944D8772E1D8611FF84641843935D"),
+            ("releaseButton.wav", "FE636097C909CFED9FB7249B94BD059107E615A4CA13DBD0EB174C51CEF7DDA5") })
+            Check(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Sound", pair.Item1)))) == pair.Item2, "packaged audio is identical to CTCP source bytes");
         var hit = new SvgLayerHitTest(document);
         if (document.PageBounds.Width == 620)
         {
-            Check(hit.HitTest(new Point(140, 121)) == single, "single face hit");
-            Check(hit.HitTest(new Point(430, 105)) == split && hit.HitTest(new Point(430, 141)) == split, "both halves use one button operation");
+            Check(hit.HitTest(new Point(100, 115)) == single, "single face hit");
+            Check(hit.HitTest(new Point(250, 110)) == split && hit.HitTest(new Point(250, 121)) == split, "both halves use one button operation");
         }
         store.AcceptData(JsonSerializer.SerializeToElement(new { IlluminatedButtons = new[] { new { Name = split.Label, Kind = 0, IsPressed = true, IsLit = true } }, PhysicalButtons = new[] { new { Name = split.Label, IsRaised = 1 } } }));
         controller.Apply(store.Snapshot);
@@ -95,11 +100,15 @@ internal static class Program
         {
             var legacy = new SvgPanelLoader().Load(legacyPath);
             var layer = legacy.Layers.First(item => legacy.GetOperations(item).Any(part => part.Label == "Button"));
+            var face = legacy.GetOperations(layer).First(p => p.Label == "Button");
+            var released = face.Drawing.Bounds;
             var legacyController = new SvgPanelController(legacy);
             var legacyStore = new ReceiveState();
             legacyStore.AcceptData(JsonSerializer.SerializeToElement(new { PhysicalButtons = new[] { new { Name = layer.Label, IsRaised = 1 } } }));
             legacyController.Apply(legacyStore.Snapshot);
             Check(legacy.GetState(layer).ButtonPressed, "legacy receive");
+            Check(Math.Abs(face.Drawing.Bounds.Width / released.Width - 0.8) < 0.0001
+                && Math.Abs(face.Drawing.Bounds.Height / released.Height - 0.8) < 0.0001, "legacy button retains 80 percent press scale");
             Check(legacyController.CreateOperation(layer, false, false).Method == "SetDestinationButtonState", "legacy send");
         }
         Console.WriteLine($"PASS: {checks} assertions; actual SVG loader, WPF drawing, controller and hit testing; no real server/authentication.");

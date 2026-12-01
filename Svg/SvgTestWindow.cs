@@ -551,7 +551,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             bool previous = document.GetState(layer).ButtonPressed;
             document.SetButtonPressed(layer, pressed);
-            if (previous != pressed) PlayManualSound(pressed ? "push" : "pull", 12);
+            if (previous != pressed)
+            {
+                if (document.IsIlluminatedButton(layer)) PlayOperationSound(SvgPanelDocument.IlluminatedButtonSound(pressed));
+                else PlayManualSound(pressed ? "push" : "pull", 12);
+            }
         }
 
         /// <summary>手動の鍵の挿抜時に従来の鍵束音と挿抜音を鳴らす。</summary>

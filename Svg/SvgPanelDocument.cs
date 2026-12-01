@@ -235,8 +235,14 @@ namespace Tatehama_Interlocking_Panel.Svg
         public void SetButtonPressed(SvgPart layer, bool pressed)
         {
             states[layer].ButtonPressed = pressed;
-            ApplyTransform(layer, "Button", 0, pressed ? 0.8 : 1);
+            ApplyTransform(layer, "Button", 0, pressed ? (IsIlluminatedButton(layer) ? 0.95 : 0.8) : 1);
         }
+
+        /// <summary>灯の操作部を持つ点灯式ボタンかどうかを判定する。</summary>
+        public bool IsIlluminatedButton(SvgPart layer) => GetOperations(layer).Any(p => ButtonLampLabels.Contains(p.Label));
+
+        /// <summary>CTCPと同じ押音・離音のファイル名を返す。</summary>
+        public static string IlluminatedButtonSound(bool pressed) => pressed ? "pressButton.wav" : "releaseButton.wav";
 
         /// <summary>点灯式ボタンの一灯だけを変更する。押下・他の灯室・文字は変更しない。</summary>
         public void SetButtonLamp(SvgPart layer, string label, bool lit)
@@ -391,7 +397,19 @@ namespace Tatehama_Interlocking_Panel.Svg
                     fill.Opacity = opacity;
                     fill.Freeze();
                 }
-                if (drawing is GeometryDrawing geometry) geometry.Brush = fill;
+                if (drawing is GeometryDrawing geometry)
+                {
+                    geometry.Brush = fill;
+                    // 灯面の線も塗りの色へ追従させる。線幅・線の透明度と他部品は保持する。
+                    if (geometry.Pen?.Brush != null)
+                    {
+                        var pen = geometry.Pen.Clone();
+                        var stroke = new SolidColorBrush(((SolidColorBrush)fill).Color) { Opacity = pen.Brush.Opacity };
+                        stroke.Freeze();
+                        pen.Brush = stroke;
+                        geometry.Pen = pen;
+                    }
+                }
                 else if (drawing is GlyphRunDrawing glyph) glyph.ForegroundBrush = fill;
             }
         }

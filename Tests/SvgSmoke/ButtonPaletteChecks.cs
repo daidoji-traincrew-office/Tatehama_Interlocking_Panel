@@ -68,6 +68,7 @@ internal static class ButtonPaletteChecks
                     var expected = (Color)ColorConverter.ConvertFromString(colors[code][lit ? 1 : 0]);
                     var part = document.GetOperations(layer).Single(p => p.Label == label);
                     check(Matches(part.Drawing, expected), "same-part lamps follow their initial fill after load/reload and toggle");
+                    check(Strokes(part.Drawing).All(b => Math.Abs(b.Opacity - 0.55) < 0.001), "lamp stroke keeps its own opacity while following edited fill");
                     document.SetButtonPressed(layer, false);
                     check(Matches(part.Drawing, expected), "release preserves the selected lamp color");
                 }
@@ -119,7 +120,15 @@ internal static class ButtonPaletteChecks
     private static bool Matches(Drawing drawing, Color expected)
     {
         var fills = Fills(drawing).ToArray();
-        return fills.Length > 0 && fills.All(color => color == expected);
+        return fills.Length > 0 && fills.All(color => color == expected) && Strokes(drawing).All(brush => brush.Color == expected);
+    }
+
+    internal static IEnumerable<SolidColorBrush> Strokes(Drawing drawing)
+    {
+        if (drawing is GeometryDrawing geometry && geometry.Pen?.Brush is SolidColorBrush brush) yield return brush;
+        if (drawing is DrawingGroup group)
+            foreach (var child in group.Children)
+            foreach (var childBrush in Strokes(child)) yield return childBrush;
     }
 
     internal static IEnumerable<Color> Fills(Drawing drawing)

@@ -171,7 +171,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                         document.SetButtonLamp(layer, "ButtonLowerLamp", litButton.LowerIsLit.Value);
                     }
                     if (playSounds && previousIlluminated.TryGetValue(name, out var before) && before.IsPressed != litButton.IsPressed)
-                        Sound(litButton.IsPressed ? "push" : "pull", 12);
+                        SoundRequested?.Invoke(SvgPanelDocument.IlluminatedButtonSound(litButton.IsPressed));
                     mapped = true;
                 }
                 if (operations.Contains("TrackLight") && TryLayerTrack(name, out var track, out bool enabled))
