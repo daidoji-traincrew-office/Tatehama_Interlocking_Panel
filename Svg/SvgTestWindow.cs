@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -28,6 +29,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly ComboBox sounds = new ComboBox { Width = 190, Margin = new Thickness(4) };
         private readonly Slider zoom = new Slider { Minimum = 0.1, Maximum = 5, Value = 1, Width = 220, TickFrequency = 0.1 };
         private readonly ComboBox displayMode = new ComboBox { Width = 80, Margin = new Thickness(4), ItemsSource = new[] { "フィット", "自由" }, SelectedIndex = 0 };
+        private readonly Border loadingOverlay = new Border { Visibility = Visibility.Collapsed, Background = Brushes.Transparent };
         private readonly ScrollViewer viewport = new ScrollViewer
         {
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
@@ -70,7 +72,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 : (debugMode ? "SVGデバッグ - " : "") + GetPanelName(initialPath));
             Width = 1200;
             Height = 800;
-            WindowPositionStore.Track(this, () => WindowPositionStore.SvgKey(debugMode, currentPath ?? initialPath));
+            WindowPositionStore.Track(this, () => WindowPositionStore.SvgKey(debugMode, currentPath ?? initialPath), CaptureView);
+            PreviewKeyDown += ToggleDisplayMode;
             var root = new DockPanel();
             var toolbar = new WrapPanel { Orientation = Orientation.Horizontal };
             DockPanel.SetDock(toolbar, Dock.Top);
@@ -170,7 +173,19 @@ namespace Tatehama_Interlocking_Panel.Svg
             viewport.LostMouseCapture += (_, _) => EndPan();
             viewport.PreviewMouseWheel += ZoomAtPointer;
             Deactivated += (_, _) => EndPan();
-            root.Children.Add(viewport);
+            loadingOverlay.Child = new Border
+            {
+                Background = Brushes.White,
+                Padding = new Thickness(24),
+                CornerRadius = new CornerRadius(4),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = "読み込み中", FontSize = 20, HorizontalAlignment = HorizontalAlignment.Center }
+            };
+            var displayHost = new Grid();
+            displayHost.Children.Add(viewport);
+            displayHost.Children.Add(loadingOverlay);
+            root.Children.Add(displayHost);
             Content = root;
             audio.PlaybackFailed += exception => MessageBox.Show(this, exception.Message, "音声再生エラー", MessageBoxButton.OK, MessageBoxImage.Error);
             Closing += async (_, e) =>
@@ -181,6 +196,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 closing = true;
                 loadVersion++;
                 loadCancellation?.Cancel();
+                loadCancellation = null;
+                SetLoading(false);
                 IsEnabled = false;
                 var release = pendingRelease;
                 if (release == null) ReleasePanelButton();
@@ -339,7 +356,41 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>全ページを表示領域へ収めるモードかどうか。</summary>
         private bool IsFit => displayMode.SelectedIndex == 0;
 
-        /// <summary>モード変更と再読み込み時に倍率とページ中央の配置を初期化する。</summary>
+        /// <summary>文字入力中以外のFキーでフィット表示と自由表示を切り替える。</summary>
+        private void ToggleDisplayMode(object sender, KeyEventArgs e)
+        {
+            if (e.Key != Key.F || e.IsRepeat || Keyboard.Modifiers != ModifierKeys.None
+                || Keyboard.FocusedElement is TextBoxBase || Keyboard.FocusedElement is PasswordBox || closing) return;
+            displayMode.SelectedIndex = IsFit ? 1 : 0;
+            e.Handled = true;
+        }
+
+        /// <summary>読み込み済みの盤の表示モード、倍率と現在位置を取得する。</summary>
+        private WindowPositionStore.PanelViewState CaptureView()
+        {
+            if (document == null) return null;
+            return new WindowPositionStore.PanelViewState
+            {
+                IsFit = IsFit,
+                Zoom = zoom.Value,
+                HorizontalOffset = viewport.HorizontalOffset,
+                VerticalOffset = viewport.VerticalOffset
+            };
+        }
+
+        /// <summary>保存済みの盤表示を復元し、不正な倍率や位置は初期値へ補正する。</summary>
+        private void RestoreView(WindowPositionStore.PanelViewState view)
+        {
+            displayMode.SelectedIndex = view?.IsFit == false ? 1 : 0;
+            ResetPlacement();
+            if (IsFit || view == null) return;
+            zoom.Value = double.IsFinite(view.Zoom) ? Math.Clamp(view.Zoom, zoom.Minimum, zoom.Maximum) : 1;
+            viewport.UpdateLayout();
+            viewport.ScrollToHorizontalOffset(double.IsFinite(view.HorizontalOffset) ? Math.Max(0, view.HorizontalOffset) : 0);
+            viewport.ScrollToVerticalOffset(double.IsFinite(view.VerticalOffset) ? Math.Max(0, view.VerticalOffset) : 0);
+        }
+
+        /// <summary>表示モードに合わせて倍率とページ中央の配置を初期化する。</summary>
         private void ResetPlacement()
         {
             EndPan();
@@ -546,12 +597,20 @@ namespace Tatehama_Interlocking_Panel.Svg
             using var cancellation = new CancellationTokenSource();
             loadCancellation = cancellation;
             int version = ++loadVersion;
+            ReleasePanelButton();
+            EndPan();
+            SetLoading(true);
             try
             {
                 string fullPath = Path.GetFullPath(path);
                 Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(fullPath));
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                cancellation.Token.ThrowIfCancellationRequested();
                 var loadedDocument = await new SvgPanelLoader().LoadFrozenAsync(fullPath, cancellation.Token);
                 if (closing || closed || version != loadVersion) return;
+                var savedView = string.Equals(currentPath, fullPath, StringComparison.OrdinalIgnoreCase)
+                    ? CaptureView()
+                    : WindowPositionStore.ReadView(WindowPositionStore.SvgKey(debugMode, fullPath));
                 loadedDocument.MakeEditable();
                 ReleasePanelButton();
                 document = loadedDocument;
@@ -569,19 +628,31 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
                 Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(path));
-                ResetPlacement();
+                RestoreView(savedView);
             }
             catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
             catch (Exception exception)
             {
                 if (closing || closed || version != loadVersion) return;
                 Title = document == null ? WindowTitle.Create("準備中") : WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(currentPath));
+                SetLoading(false);
                 MessageBox.Show(this, exception.Message, "SVG読み込みエラー", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                if (version == loadVersion) loadCancellation = null;
+                if (version == loadVersion)
+                {
+                    loadCancellation = null;
+                    SetLoading(false);
+                }
             }
+        }
+
+        /// <summary>読み込み中の盤を半透明にし、操作を遮る進捗表示を切り替える。</summary>
+        private void SetLoading(bool loading)
+        {
+            image.Opacity = loading ? 0.45 : 1;
+            loadingOverlay.Visibility = loading ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>SVGファイル名から駅番号を除き、駅名と用途名をそのまま繋げる。</summary>

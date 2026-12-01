@@ -81,6 +81,12 @@ namespace Tatehama_Interlocking_Panel.Svg
         private static readonly Brush[] OtherLightBrushes = { TrackLightBrushes[0], CreateLightBrush("#9CFA4E"), CreateLightBrush("#FEC9B1"), TrackLightBrushes[2], TrackLightBrushes[1] };
         private static readonly Brush[] AcrylicRedLightBrushes = { CreateLightBrush("#6E3A3A"), CreateLightBrush("#FF6A5E") };
         private static readonly Brush[] AcrylicWhiteLightBrushes = { CreateLightBrush("#C4BEB4"), CreateLightBrush("#FFF4CC") };
+        private static readonly Brush[][] ButtonLightBrushes = {
+            AcrylicWhiteLightBrushes,
+            new[] { CreateLightBrush("#6D3D3B"), CreateLightBrush("#FF8D84") },
+            new[] { CreateLightBrush("#455841"), CreateLightBrush("#B9F27A") },
+            new[] { CreateLightBrush("#8B8055"), CreateLightBrush("#FFE68A") }
+        };
         private readonly Dictionary<SvgPart, SvgLayerState> states = new Dictionary<SvgPart, SvgLayerState>();
         private readonly Dictionary<SvgPart, List<SvgPart>> operations = new Dictionary<SvgPart, List<SvgPart>>();
         private readonly Dictionary<SvgPart, int> leverPositions = new Dictionary<SvgPart, int>();
@@ -181,6 +187,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                 states.Add(layer, state);
             }
             CaptureFills(Drawing);
+            foreach (var layer in Layers)
+                foreach (var label in GetOperations(layer).Select(part => part.Label).Where(ButtonLampLabels.Contains).Distinct())
+                    SetButtonLamp(layer, label, false);
             foreach (var window in Parts.Where(p => p.Label == "NumberWindow"))
                 numberWindows.Add(window, new SvgNumberWindowDisplay(window));
         }
@@ -233,17 +242,17 @@ namespace Tatehama_Interlocking_Panel.Svg
         public void SetButtonLamp(SvgPart layer, string label, bool lit)
         {
             var state = states[layer];
-            string color;
             switch (label)
             {
-                case "ButtonLamp": state.ButtonLamp = lit; color = lit ? "#FFE68A" : "#8B8055"; break;
-                case "ButtonUpperLamp": state.ButtonUpperLamp = lit; color = lit ? "#FF8D84" : "#6D3D3B"; break;
-                case "ButtonLowerLamp": state.ButtonLowerLamp = lit; color = lit ? "#B9F27A" : "#455841"; break;
+                case "ButtonLamp": state.ButtonLamp = lit; break;
+                case "ButtonUpperLamp": state.ButtonUpperLamp = lit; break;
+                case "ButtonLowerLamp": state.ButtonLowerLamp = lit; break;
                 default: throw new ArgumentException("点灯式ボタンの灯室ラベルではありません。", nameof(label));
             }
-            var brush = CreateLightBrush(color);
             foreach (var part in GetOperations(layer).Where(p => p.Label == label))
-                Paint(part.Drawing, part.ButtonLampBrushes?[lit ? 1 : 0] ?? brush);
+            {
+                PaintButtonLight(part.Drawing, lit, ButtonLightBrushes[label == "ButtonLamp" ? 3 : label == "ButtonUpperLamp" ? 2 : 0], part.ButtonLampBrushes);
+            }
         }
 
         /// <summary>表示灯の塗りを変更する。線の塗りは保持する。</summary>
@@ -359,6 +368,31 @@ namespace Tatehama_Interlocking_Panel.Svg
                     fill.Freeze();
                 }
                 Paint(drawing, fill);
+            }
+        }
+
+        /// <summary>初期の消灯色で点灯色を選ぶ。色が不明なら灯の既定色とし、別レイヤーには波及させない。</summary>
+        private void PaintButtonLight(Drawing drawing, bool lit, Brush[] fallback, Brush[] declared)
+        {
+            if (drawing is DrawingGroup group)
+            {
+                foreach (var child in group.Children)
+                    if (!layerDrawings.Contains(child)) PaintButtonLight(child, lit, fallback, declared);
+            }
+            else if (drawing != null && initialFills.TryGetValue(drawing, out var initial))
+            {
+                var brushes = initial is SolidColorBrush color
+                    ? ButtonLightBrushes.FirstOrDefault(pair => ((SolidColorBrush)pair[0]).Color == color.Color) : null;
+                Brush fill = (declared ?? brushes ?? fallback)[lit ? 1 : 0];
+                double opacity = initial?.Opacity ?? 1;
+                if (opacity != 1)
+                {
+                    fill = fill.Clone();
+                    fill.Opacity = opacity;
+                    fill.Freeze();
+                }
+                if (drawing is GeometryDrawing geometry) geometry.Brush = fill;
+                else if (drawing is GlyphRunDrawing glyph) glyph.ForegroundBrush = fill;
             }
         }
 

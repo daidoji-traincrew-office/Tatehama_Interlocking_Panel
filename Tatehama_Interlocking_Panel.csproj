@@ -6,6 +6,8 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
     <PanelSvgDirectory>E:\Soft\TATEHAMA_Tools\新連動盤</PanelSvgDirectory>
+    <CreatePanelSvgLink Condition="'$(CreatePanelSvgLink)' == '' and Exists('$(PanelSvgDirectory)')">true</CreatePanelSvgLink>
+    <CreatePanelSvgLink Condition="'$(CreatePanelSvgLink)' == ''">false</CreatePanelSvgLink>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Tests/**/*.cs" />
@@ -25,11 +27,26 @@
     <None Update="Samples\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Sound\*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- 外部SVGはコピーせず、出力先から編集元フォルダを直接参照する。 -->
-  <Target Name="LinkPanelSvgDirectory" AfterTargets="Build">
+  <!-- Git管理するSVGを配布用に収集する。 -->
+  <Target Name="CollectPanelSvg" BeforeTargets="AssignTargetPaths" Condition="'$(CreatePanelSvgLink)' != 'true'">
+    <ItemGroup>
+      <None Remove="PanelSvg\*.svg" />
+      <_PanelSvgFile Include="PanelSvg\*.svg" />
+      <Content Include="@(_PanelSvgFile)">
+        <Link>新連動盤\%(_PanelSvgFile.Filename)%(_PanelSvgFile.Extension)</Link>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+      </Content>
+    </ItemGroup>
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\CheckPanelSvgOutput.ps1&quot; -OutputDirectory &quot;$(TargetDir)新連動盤&quot;" />
+  </Target>
+  <Target Name="CheckPublishedPanelSvgOutput" BeforeTargets="ComputeFilesToPublish" Condition="'$(CreatePanelSvgLink)' != 'true'">
+    <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\CheckPanelSvgOutput.ps1&quot; -OutputDirectory &quot;$(PublishDir)新連動盤&quot;" />
+  </Target>
+  <Target Name="LinkPanelSvgDirectory" AfterTargets="Build" Condition="'$(CreatePanelSvgLink)' == 'true'">
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\LinkPanelSvgDirectory.ps1&quot; -SourceDirectory &quot;$(PanelSvgDirectory)&quot; -LinkDirectory &quot;$(TargetDir)新連動盤&quot;" />
   </Target>
-  <Target Name="LinkPublishedPanelSvgDirectory" AfterTargets="Publish">
+  <Target Name="LinkPublishedPanelSvgDirectory" AfterTargets="Publish" Condition="'$(CreatePanelSvgLink)' == 'true'">
     <Exec Command="powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\Build\LinkPanelSvgDirectory.ps1&quot; -SourceDirectory &quot;$(PanelSvgDirectory)&quot; -LinkDirectory &quot;$(PublishDir)新連動盤&quot;" />
   </Target>
 </Project>

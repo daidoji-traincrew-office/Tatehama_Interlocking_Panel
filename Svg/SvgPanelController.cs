@@ -27,8 +27,10 @@ namespace Tatehama_Interlocking_Panel.Svg
                 ? parts.Contains("ButtonLamp") && !parts.Contains("ButtonUpperLamp") && !parts.Contains("ButtonLowerLamp")
                 : !parts.Contains("ButtonLamp") && parts.Contains("ButtonUpperLamp") && parts.Contains("ButtonLowerLamp");
         }
+        private readonly Dictionary<SvgPart, string> equipmentNames = new();
+        private readonly HashSet<string> correctionWarnings = new(StringComparer.Ordinal);
         private static readonly Regex trackPointConditions = new Regex(@"\A(?:W(?<point>[^WNR]+?)(?<state>[NR]))+\z", RegexOptions.CultureInvariant);
-        private static readonly Regex remoteLeverStation = new Regex(@"\ATH[0-9]+-(?=TH[0-9]+_)", RegexOptions.CultureInvariant);
+        private static readonly Regex remoteEquipmentStation = new Regex(@"\ATH[0-9]+-(?=TH[0-9]+_)", RegexOptions.CultureInvariant);
 
         /// <summary>受信データに対応がない表示対象を通知する。</summary>
         public IReadOnlyList<string> Messages => messages;
@@ -49,11 +51,48 @@ namespace Tatehama_Interlocking_Panel.Svg
         private bool HasPartValue(SvgPart layer, string part, string collection)
         {
             return layer != null && labels.TryGetValue(layer, out var parts) && parts.Contains(part)
-                && values.ContainsKey(collection + "/" + (collection == "PhysicalButtons" ? layer.Label : GetLeverName(layer.Label)));
+                && values.ContainsKey(collection + "/" + GetEquipmentName(layer));
         }
 
-        /// <summary>遠制てこの駅番号を対象駅へ読み替え、通信上のてこ名を取得する。</summary>
-        private static string GetLeverName(string name) => remoteLeverStation.Replace(name ?? "", "");
+        /// <summary>照合済みの設備名を優先し、遠制設備の駅番号を対象駅へ読み替える。</summary>
+        private string GetEquipmentName(SvgPart layer)
+        {
+            return equipmentNames.TryGetValue(layer, out var equipmentName) ? equipmentName : remoteEquipmentStation.Replace(layer.Label ?? "", "");
+        }
+
+        /// <summary>元の名前を優先し、半角空白の除去で設備に一致するときだけ補正する。</summary>
+        private void ResolveEquipmentNames(ReceiveSnapshot snapshot)
+        {
+            equipmentNames.Clear();
+            foreach (var layer in document.Layers)
+            {
+                string original = remoteEquipmentStation.Replace(layer.Label ?? "", "");
+                string corrected = original.Replace(" ", "");
+                if (labels[layer].Length == 0 || original == corrected || HasEquipment(layer, original, snapshot)
+                    || !HasEquipment(layer, corrected, snapshot, true)) continue;
+                equipmentNames[layer] = corrected;
+                correctionWarnings.Add($"警告: レイヤー名の半角空白を推測補正 [{layer.Label}] → [{corrected}]");
+            }
+        }
+
+        /// <summary>レイヤー内の部品が設備名または軌道条件に対応するか確認する。</summary>
+        private bool HasEquipment(SvgPart layer, string name, ReceiveSnapshot snapshot, bool requireUniqueTrack = false)
+        {
+            var operations = labels[layer];
+            if (IsIlluminatedLayer(layer)) return IlluminatedButtonState.TryRead(snapshot, name, out var button) && MatchesIlluminatedKind(layer, button);
+            if (IsCableFailure(name)) return true;
+            if (operations.Contains("Lever_Handle") && values.ContainsKey("PhysicalLevers/" + name)) return true;
+            if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.ContainsKey("PhysicalKeyLevers/" + name)) return true;
+            if (operations.Contains("Button") && values.ContainsKey("PhysicalButtons/" + name)) return true;
+            if (operations.Contains("NumberWindow") && values.ContainsKey("Retsubans/" + name)) return true;
+            if (operations.Contains("TrackLight") && TryLayerTrack(name, out _, out _, requireUniqueTrack)) return true;
+            if (!operations.Contains("OtherLight") && !operations.Contains("AcrylicLight")) return false;
+            if (TryPointCondition(name, out string pointName, out _) && values.ContainsKey("Points/" + pointName)) return true;
+            var lamps = Property(snapshot.Data, "Lamps");
+            if (lamps.ValueKind == JsonValueKind.Object && lamps.TryGetProperty(name, out var lamp)
+                && (lamp.ValueKind == JsonValueKind.True || lamp.ValueKind == JsonValueKind.False)) return true;
+            return snapshot.Signals.ValueKind == JsonValueKind.Array && snapshot.Signals.EnumerateArray().Any(signal => Text(signal, "Name") == name);
+        }
 
         /// <summary>駅番号に依存せず通信異常表示のレイヤー名を判定する。</summary>
         private static bool IsCableFailure(string name)
@@ -89,23 +128,26 @@ namespace Tatehama_Interlocking_Panel.Svg
                     string name = Text(value, "Name");
                     if (name == null) continue;
                     string key = collection + "/" + name;
-                    if (playSounds && previousValues.TryGetValue(key, out var previous)) PlayChange(collection, previous, value);
                     values[key] = value;
                 }
             }
+            ResolveEquipmentNames(snapshot);
+            if (playSounds)
+                foreach (var item in values)
+                    if (previousValues.TryGetValue(item.Key, out var previous)) PlayChange(item.Key.Substring(0, item.Key.IndexOf('/')), previous, item.Value);
             messages.Clear();
+            messages.AddRange(correctionWarnings);
             foreach (var layer in document.Layers)
             {
-                string name = layer.Label ?? "";
-                string leverName = GetLeverName(name);
+                string name = GetEquipmentName(layer);
                 var operations = labels[layer];
                 bool mapped = IsCableFailure(name);
-                if (operations.Contains("Lever_Handle") && values.TryGetValue("PhysicalLevers/" + leverName, out var lever) && Integer(lever, "State") >= 0 && Integer(lever, "State") <= 2)
+                if (operations.Contains("Lever_Handle") && values.TryGetValue("PhysicalLevers/" + name, out var lever) && Integer(lever, "State") >= 0 && Integer(lever, "State") <= 2)
                 {
                     document.SetAngle(layer, "Lever_Handle", (Integer(lever, "State") - 1) * SvgPanelDocument.GetRotationAngle("Lever_Handle"));
                     mapped = true;
                 }
-                if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.TryGetValue("PhysicalKeyLevers/" + leverName, out var keyLever) && Integer(keyLever, "State") >= 0 && Integer(keyLever, "State") <= 2)
+                if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever) && Integer(keyLever, "State") >= 0 && Integer(keyLever, "State") <= 2)
                 {
                     int angle = (Integer(keyLever, "State") - 1) * SvgPanelDocument.GetRotationAngle("KeyLever_Handle");
                     document.SetAngle(layer, "KeyLever_Handle", angle);
@@ -143,20 +185,20 @@ namespace Tatehama_Interlocking_Panel.Svg
                     document.SetNumberWindowText(layer, Text(number, "Retsuban") ?? "", patterns);
                     mapped = true;
                 }
-                if (operations.Length > 0 && !mapped) messages.Add($"受信データ未照合: {name}");
+                if (operations.Length > 0 && !mapped) messages.Add($"受信データ未照合: {layer.Label}");
             }
         }
 
         /// <summary>軌道名の完全一致を優先し、分岐表示は全転てつ器条件が一致したときだけ有効にする。</summary>
-        private bool TryLayerTrack(string name, out JsonElement track, out bool enabled)
+        private bool TryLayerTrack(string name, out JsonElement track, out bool enabled, bool requireUniqueTrack = false)
         {
             enabled = true;
-            if (TryTrack(name, out track)) return true;
+            if (TryTrack(name, out track, requireUniqueTrack)) return true;
             int condition = name.LastIndexOf("_W", StringComparison.Ordinal);
             if (condition < 0) return false;
             var match = trackPointConditions.Match(name.Substring(condition + 1));
             if (!match.Success) return false;
-            if (!TryTrack(name.Substring(0, condition), out track)) return false;
+            if (!TryTrack(name.Substring(0, condition), out track, requireUniqueTrack)) return false;
             string station = name.Substring(0, name.IndexOf('_'));
             var points = match.Groups["point"].Captures;
             var states = match.Groups["state"].Captures;
@@ -174,9 +216,10 @@ namespace Tatehama_Interlocking_Panel.Svg
         }
 
         /// <summary>方向の接頭辞だけを除き、受信した軌道回路名と照合する。</summary>
-        private bool TryTrack(string name, out JsonElement track)
+        private bool TryTrack(string name, out JsonElement track, bool requireUnique = false)
         {
             if (values.TryGetValue("TrackCircuits/" + name, out track)) return true;
+            bool found = false;
             foreach (var item in values)
             {
                 if (!item.Key.StartsWith("TrackCircuits/", StringComparison.Ordinal)) continue;
@@ -185,12 +228,17 @@ namespace Tatehama_Interlocking_Panel.Svg
                     receivedName = receivedName.Substring(2);
                 if (receivedName == name)
                 {
+                    if (found && requireUnique)
+                    {
+                        track = default;
+                        return false;
+                    }
                     track = item.Value;
-                    return true;
+                    if (!requireUnique) return true;
+                    found = true;
                 }
             }
-            track = default;
-            return false;
+            return found;
         }
 
         /// <summary>同名の表示灯・信号と転てつ器の定位反位表示を反映する。</summary>
@@ -235,7 +283,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             foreach (var layer in document.Layers)
             {
-                if (!IsCableFailure(layer.Label ?? "")) continue;
+                if (!IsCableFailure(GetEquipmentName(layer))) continue;
                 if (labels[layer].Contains("OtherLight")) document.SetLight(layer, "OtherLight", connected ? 0 : 3);
                 if (labels[layer].Contains("AcrylicLight")) document.SetLight(layer, "AcrylicLight", connected ? 0 : 1);
             }
@@ -244,7 +292,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>操作部品に対応する同名設備を受信済みか判定する。</summary>
         public bool HasReceivedOperation(SvgPart layer)
         {
-            if (IsIlluminatedLayer(layer)) return illuminated.TryGetValue(layer.Label ?? "", out var state) && MatchesIlluminatedKind(layer, state);
+            if (IsIlluminatedLayer(layer)) return illuminated.TryGetValue(GetEquipmentName(layer), out var state) && MatchesIlluminatedKind(layer, state);
             return HasPartValue(layer, "Lever_Handle", "PhysicalLevers")
                 || HasPartValue(layer, "KeyLever_Handle", "PhysicalKeyLevers")
                 || HasPartValue(layer, "KeyLever_Key", "PhysicalKeyLevers")
@@ -255,11 +303,10 @@ namespace Tatehama_Interlocking_Panel.Svg
         public PanelOperation CreateOperation(SvgPart layer, bool rightClick, bool shift, bool release = false)
         {
             if (layer == null) return null;
-            string name = layer.Label ?? "";
+            string name = GetEquipmentName(layer);
             if (IsIlluminatedLayer(layer))
                 return HasReceivedOperation(layer) ? PanelOperation.IlluminatedButton(name, !release) : null;
             if (HasPartValue(layer, "Button", "PhysicalButtons")) return PanelOperation.Button(name, !release);
-            name = GetLeverName(name);
             if (!release && (HasPartValue(layer, "KeyLever_Handle", "PhysicalKeyLevers") || HasPartValue(layer, "KeyLever_Key", "PhysicalKeyLevers")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever))
             {
                 int current = Integer(keyLever, "State");
@@ -283,9 +330,9 @@ namespace Tatehama_Interlocking_Panel.Svg
             string name = Text(current, "Name");
             bool mapped = document.Layers.Any(layer => (collection switch
             {
-                "PhysicalLevers" => GetLeverName(layer.Label) == name && labels[layer].Contains("Lever_Handle"),
-                "PhysicalButtons" => layer.Label == name && !IsIlluminatedLayer(layer) && labels[layer].Contains("Button"),
-                "PhysicalKeyLevers" => GetLeverName(layer.Label) == name && (labels[layer].Contains("KeyLever_Handle") || labels[layer].Contains("KeyLever_Key")),
+                "PhysicalLevers" => GetEquipmentName(layer) == name && labels[layer].Contains("Lever_Handle"),
+                "PhysicalButtons" => GetEquipmentName(layer) == name && !IsIlluminatedLayer(layer) && labels[layer].Contains("Button"),
+                "PhysicalKeyLevers" => GetEquipmentName(layer) == name && (labels[layer].Contains("KeyLever_Handle") || labels[layer].Contains("KeyLever_Key")),
                 _ => false
             }));
             if (!mapped) return;

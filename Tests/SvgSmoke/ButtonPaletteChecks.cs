@@ -12,17 +12,20 @@ internal static class ButtonPaletteChecks
     internal static void Run(string path, string output, Action<bool, string> check)
     {
         var xml = XDocument.Load(path);
-        var colors = xml.Descendants(Palette + "color").ToDictionary(e => (string)e.Attribute("code")!);
-        check(colors.Keys.Order().SequenceEqual(Codes.Order()), "SVG palette contains four color codes");
+        var colors = new Dictionary<string, string[]> {
+            ["PW"] = new[] { "#C4BEB4", "#FFF4CC" }, ["R"] = new[] { "#6D3D3B", "#FF8D84" },
+            ["G"] = new[] { "#455841", "#B9F27A" }, ["Y"] = new[] { "#8B8055", "#FFE68A" }
+        };
+        check(!xml.Descendants().Attributes("data-button-color").Any() && !xml.Descendants(Palette + "palette").Any(), "standard sample needs neither custom attributes nor metadata");
         foreach (string code in Codes)
         foreach (string state in new[] { "unlit", "lit" })
         {
             var swatch = xml.Descendants().Single(e => (string)e.Attribute("id") == $"demo-palette-{code}-{state}");
-            check((string)swatch.Attribute("fill") == (string)colors[code].Attribute(state), "eight visible swatches match the declared palette");
+            check((string)swatch.Attribute("fill") == colors[code][state == "lit" ? 1 : 0], "eight visible swatches match the declared palette");
         }
         var source = new SvgPanelLoader().Load(path);
         ButtonGeometryChecks.Run(source, check);
-        // 同じ部位に4種類の色を宣言する。初期fillは同一色にし、読み込み時の見た目による判定を防ぐ。
+        // 同じ部位の4色を初期の塗りで指定する。CSSと継承も実ローダー経由で検証する。
         foreach (string code in Codes)
         foreach (string kind in new[] { "SINGLE", "SPLIT" })
         {
@@ -33,8 +36,17 @@ internal static class ButtonPaletteChecks
             {
                 if (element.Attribute("id") is XAttribute id) id.Value += "-" + code;
                 if (!SvgPanelDocument.ButtonLampLabels.Contains((string)element.Attribute(Inkscape + "label"))) continue;
-                element.SetAttributeValue("data-button-color", code);
-                element.SetAttributeValue("fill", "#123456");
+                element.SetAttributeValue("fill", colors[code][0]);
+                if (code == "R")
+                {
+                    element.SetAttributeValue("fill", "#123456");
+                    element.SetAttributeValue("style", "fill:" + colors[code][0]);
+                }
+                if (code == "G")
+                {
+                    element.Attribute("fill")!.Remove();
+                    element.Parent!.SetAttributeValue("fill", colors[code][0]);
+                }
             }
             original.Parent!.Add(clone);
         }
@@ -53,11 +65,11 @@ internal static class ButtonPaletteChecks
                 {
                     document.SetButtonPressed(layer, true);
                     document.SetButtonLamp(layer, label, lit);
-                    var expected = (Color)ColorConverter.ConvertFromString((string)colors[code].Attribute(lit ? "lit" : "unlit")!);
+                    var expected = (Color)ColorConverter.ConvertFromString(colors[code][lit ? 1 : 0]);
                     var part = document.GetOperations(layer).Single(p => p.Label == label);
-                    check(Matches(part.Drawing, expected), "same-part lamps follow each SVG declaration after load/reload and toggle");
+                    check(Matches(part.Drawing, expected), "same-part lamps follow their initial fill after load/reload and toggle");
                     document.SetButtonPressed(layer, false);
-                    check(Matches(part.Drawing, expected), "release preserves the declared lamp color");
+                    check(Matches(part.Drawing, expected), "release preserves the selected lamp color");
                 }
             }
             XDocument.Load(matrix).Save(matrix); // XML保存後の再読み込みでも同じ宣言を使う。
@@ -66,6 +78,12 @@ internal static class ButtonPaletteChecks
         var legacyXml = XDocument.Load(path);
         foreach (var a in legacyXml.Descendants().Attributes("data-button-color").ToList()) a.Remove();
         foreach (var p in legacyXml.Descendants(Palette + "palette").ToList()) p.Remove();
+        foreach (var element in legacyXml.Descendants())
+        {
+            string label = (string)element.Attribute(Inkscape + "label");
+            string code = label switch { "ButtonLamp" => "Y", "ButtonUpperLamp" => "R", "ButtonLowerLamp" => "G", _ => null };
+            if (code != null) element.SetAttributeValue("fill", colors[code][0]);
+        }
         string legacyPath = Path.Combine(output, "legacy-colors.svg");
         legacyXml.Save(legacyPath);
         var legacy = new SvgPanelLoader().Load(legacyPath);
@@ -75,18 +93,27 @@ internal static class ButtonPaletteChecks
             var layer = legacy.Layers.Single(p => p.Label == "DEMO_ILLUMINATED_" + pair.Item3);
             legacy.SetButtonLamp(layer, pair.Item1, lit);
             var part = legacy.GetOperations(layer).Single(p => p.Label == pair.Item1);
-            var expected = (Color)ColorConverter.ConvertFromString((string)colors[pair.Item2].Attribute(lit ? "lit" : "unlit")!);
+            var expected = (Color)ColorConverter.ConvertFromString(colors[pair.Item2][lit ? 1 : 0]);
             check(Matches(part.Drawing, expected), "undeclared legacy lamp colors remain compatible");
         }
-        // 未定義の色を部位の色に黙って置き換えない。
-        var invalid = XDocument.Load(path);
-        invalid.Descendants().Attributes("data-button-color").First().Value = "UNKNOWN";
-        string invalidPath = Path.Combine(output, "invalid-color.svg");
-        invalid.Save(invalidPath);
-        bool rejected = false;
-        try { new SvgPanelLoader().Load(invalidPath); }
-        catch (InvalidDataException) { rejected = true; }
-        check(rejected, "unknown declared color is rejected");
+        // 以前の任意属性は互換経路として維持する。標準素材には不要。
+        var explicitXml = XDocument.Load(path);
+        explicitXml.Root!.Add(new XElement(Palette + "palette", new XElement(Palette + "color",
+            new XAttribute("code", "R"), new XAttribute("unlit", "#123456"), new XAttribute("lit", "#ABCDEF"))));
+        explicitXml.Descendants().First(e => (string)e.Attribute("id") == "demo-single-lamp").SetAttributeValue("data-button-color", "R");
+        string explicitPath = Path.Combine(output, "legacy-attribute.svg");
+        explicitXml.Save(explicitPath);
+        var explicitDocument = new SvgPanelLoader().Load(explicitPath);
+        var explicitLayer = explicitDocument.Layers.Single(p => p.Label == "DEMO_ILLUMINATED_SINGLE");
+        foreach (bool lit in new[] { true, false, true, false })
+        {
+            explicitDocument.SetButtonLamp(explicitLayer, "ButtonLamp", lit);
+            check(Matches(explicitDocument.GetOperations(explicitLayer).Single(p => p.Label == "ButtonLamp").Drawing,
+                (Color)ColorConverter.ConvertFromString(lit ? "#ABCDEF" : "#123456")), "optional legacy attribute preserves explicit palette behavior");
+        }
+        DefaultFillChecks.Run(path, output, check);
+        ColorFallbackChecks.Run(path, output, check);
+
     }
 
     private static bool Matches(Drawing drawing, Color expected)
