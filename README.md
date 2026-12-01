@@ -123,3 +123,27 @@ GaussianBlur / Offset / Flood / Composite / Mergeに対応する。
 JSONの `Characters` は1文字から7行の配列への対応。各行は左から5桁の `0`（消灯）/ `1`（点灯）。
 `Fallback` も同じ7行形式。文字はUnicodeスカラー単位で扱う。
 `SvgPanelDocument.SetNumberWindowText` と `NumberWindowCharacterPatterns` は編集画面から独立して使用できる。
+
+## 点灯式ボタンの通信基礎（SVG統合前）
+
+角型点灯式ボタン（単灯・上下分割）の通信契約を追加した。
+`PanelOperation.IlluminatedButton(name, pressed)` を既存の
+`ReceiveClient.SendOperationAsync` へ渡すと、`SetIlluminatedButtonState` に
+`{ Name, IsPressed }` を送る。灯室の値は送信しない。
+応答は `ReceiveState` の `IlluminatedButtons` 配列へ対象一件だけ統合する。
+サーバー配信の同配列は全置換し、欠落・nullは従来どおり保持する。
+
+`IlluminatedButtonState.TryRead(snapshot, name, out state)` で受信状態を参照する。
+`Kind=0` は単灯で `IsLit`、`Kind=1` は上下分割で `UpperIsLit` と `LowerIsLit` を読む。
+存在しない灯室はnull。押下 `IsPressed` はそれぞれの灯室から独立している。
+未受信や不正な形はfalseを返すため、操作・表示の可否を呼び出し元で判定する。
+既存着点ボタンの `PanelOperation.Button` と `PhysicalButtons` / `Lamps` は変更していない。
+
+この段階ではSVG素材、部品照合、表示、クリック処理への配線は行わない。
+設備名は将来のマスターに従って設定する。対応サーバーと設備登録がそろうまで実設備では使用しない。
+旧サーバーは新メソッドを持たないため、既存ボタンへの代替送信は行わない。
+通信基礎のテストはWindows以外でも実行できる。
+
+```sh
+dotnet test Tests/Communication.Tests.csproj
+```

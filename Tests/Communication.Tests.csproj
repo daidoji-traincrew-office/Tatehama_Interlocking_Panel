@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.34" />
+    <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="8.0.34" />
+    <PackageReference Include="OpenIddict.Abstractions" Version="7.9.0" />
+    <Compile Include="../Communication/ReceiveClient.cs" Link="ReceiveClient.cs" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
+    <PackageReference Include="xunit.v3" Version="2.0.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.0" />
+    <Compile Include="../Communication/PanelOperation.cs" Link="PanelOperation.cs" />
+    <Compile Include="../Communication/ReceiveState.cs" Link="ReceiveState.cs" />
+    <Compile Include="../Communication/IlluminatedButtonState.cs" Link="IlluminatedButtonState.cs" />
+  </ItemGroup>
+</Project>

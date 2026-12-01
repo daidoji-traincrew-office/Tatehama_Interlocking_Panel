@@ -30,6 +30,13 @@ public sealed class PanelOperation
     /// <summary>Left=0、Normal=1、Right=2の物理鍵てこ操作を作成する。</summary>
     public static PanelOperation KeyLever(string name, int state, bool inserted) => new("SetPhysicalKeyLeverData", "PhysicalKeyLevers", name, new { Name = name, State = state, IsKeyInserted = inserted });
 
+    /// <summary>点灯式ボタンの押下・解放。ランプの値は送信しない。</summary>
+    public static PanelOperation IlluminatedButton(string name, bool pressed)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        return new("SetIlluminatedButtonState", "IlluminatedButtons", name, new { Name = name, IsPressed = pressed });
+    }
+
     /// <summary>Raise=0、Drop=1の着点ボタン操作を、従来と同じローカル操作時刻で作成する。</summary>
     public static PanelOperation Button(string name, bool pressed) => new("SetDestinationButtonState", "PhysicalButtons", name, new { Name = name, IsRaised = pressed ? 1 : 0, OperatedAt = DateTime.Now });
 }

@@ -8,6 +8,7 @@
     <PanelSvgDirectory>E:\Soft\TATEHAMA_Tools\新連動盤</PanelSvgDirectory>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Tests/**/*.cs" />
     <Compile Remove="ServerAddress.example.cs" Condition="Exists('ServerAddress.cs')" />
   </ItemGroup>
   <ItemGroup>
