@@ -21,14 +21,7 @@ internal static class ButtonPaletteChecks
             check((string)swatch.Attribute("fill") == (string)colors[code].Attribute(state), "eight visible swatches match the declared palette");
         }
         var source = new SvgPanelLoader().Load(path);
-        foreach (int height in new[] { 18, 22 })
-        {
-            string id = $"demo-single-18_{height}-frame";
-            var frame = xml.Descendants().Single(e => (string)e.Attribute("id") == id);
-            check((string)frame.Attribute("width") == "18" && (string)frame.Attribute("height") == height.ToString(), "18 x 18/22 SVG dimensions survive template insertion");
-            var drawing = (GeometryDrawing)source.Parts.Single(p => p.Id == id).Drawing;
-            check(drawing.Geometry.Bounds.Width == 18 && drawing.Geometry.Bounds.Height == height, "WPF preserves both frame dimensions");
-        }
+        ButtonGeometryChecks.Run(source, check);
         // 同じ部位に4種類の色を宣言する。初期fillは同一色にし、読み込み時の見た目による判定を防ぐ。
         foreach (string code in Codes)
         foreach (string kind in new[] { "SINGLE", "SPLIT" })
@@ -102,7 +95,7 @@ internal static class ButtonPaletteChecks
         return fills.Length > 0 && fills.All(color => color == expected);
     }
 
-    private static IEnumerable<Color> Fills(Drawing drawing)
+    internal static IEnumerable<Color> Fills(Drawing drawing)
     {
         if (drawing is GeometryDrawing geometry && geometry.Brush is SolidColorBrush brush) yield return brush.Color;
         if (drawing is DrawingGroup group)
