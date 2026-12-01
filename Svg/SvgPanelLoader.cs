@@ -73,6 +73,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             using (var input = XmlReader.Create(path, settings)) xml = XDocument.Load(input);
             if (xml.Root == null || xml.Root.Name.LocalName != "svg") throw new InvalidDataException("SVGファイルではありません。");
             var messages = new List<string>();
+            var buttonPalette = SvgButtonLampPalette.Read(xml);
             SvgNumberWindowTemplate.Apply(xml, path, messages);
             // SharpVectorsのtext/tspan探索はSVG接頭辞に非対応。XNameを維持して既定名前空間へ揃える。
             if (xml.Root.Name.NamespaceName == "http://www.w3.org/2000/svg")
@@ -147,6 +148,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 {
                     Id = originalIds[element], InternalId = id, Label = Label(element), ElementName = element.Name.LocalName,
                     IsLayer = Attribute(element, "groupmode") == "layer",
+                    ButtonLampBrushes = SvgButtonLampPalette.Resolve(element, Label(element), buttonPalette),
                     Parent = element.Parent != null && map.TryGetValue(element.Parent, out var parent) ? parent : null,
                     DrawingOrder = parts.Count, Drawing = drawingMap.TryGetValue(id, out var mappedDrawing) ? mappedDrawing : null, InitiallyVisible = visible, Visible = visible
                 };

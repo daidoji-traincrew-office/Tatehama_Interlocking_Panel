@@ -25,6 +25,7 @@ internal static class Program
         }
         string output = Path.GetFullPath(args[1]);
         Directory.CreateDirectory(output);
+        ButtonPaletteChecks.Run(path, output, Check);
         var document = new SvgPanelLoader().Load(path);
         var single = document.Layers.Single(layer => layer.Label == "DEMO_ILLUMINATED_SINGLE");
         var split = document.Layers.Single(layer => layer.Label == "DEMO_ILLUMINATED_SPLIT");

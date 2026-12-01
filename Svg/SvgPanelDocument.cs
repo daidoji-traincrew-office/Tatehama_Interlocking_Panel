@@ -27,6 +27,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         public int DrawingOrder { get; internal set; }
         /// <summary>対応するWPFベクター描画。</summary>
         public Drawing Drawing { get; internal set; }
+        /// <summary>SVGで宣言された非点灯・点灯ブラシ。未宣言の旧SVGはnull。</summary>
+        internal Brush[] ButtonLampBrushes { get; set; }
         /// <summary>初期のローカル変換行列。</summary>
         public Matrix InitialTransform { get; internal set; } = Matrix.Identity;
         /// <summary>初期文書座標系の回転中心。</summary>
@@ -240,7 +242,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 default: throw new ArgumentException("点灯式ボタンの灯室ラベルではありません。", nameof(label));
             }
             var brush = CreateLightBrush(color);
-            foreach (var part in GetOperations(layer).Where(p => p.Label == label)) Paint(part.Drawing, brush);
+            foreach (var part in GetOperations(layer).Where(p => p.Label == label))
+                Paint(part.Drawing, part.ButtonLampBrushes?[lit ? 1 : 0] ?? brush);
         }
 
         /// <summary>表示灯の塗りを変更する。線の塗りは保持する。</summary>

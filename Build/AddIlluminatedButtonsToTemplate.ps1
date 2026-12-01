@@ -28,9 +28,10 @@ $section.SetAttributeValue('id','demo-illuminated-section')
 $section.SetAttributeValue('transform', ('translate({0} {1})' -f $x.ToString($culture),$y.ToString($culture)))
 foreach ($element in $sample.Root.Elements()) { $section.Add([Xml.Linq.XElement]::new($element)) }
 $root.Add($section)
+$addedHeight = [double]::Parse($sample.Root.Attribute('height').Value, $culture) + 20
 $height = [double]::Parse($root.Attribute('height').Value, $culture)
-$root.SetAttributeValue('height',($height * ($v[3] + 280) / $v[3]).ToString($culture))
-$root.SetAttributeValue('viewBox',('{0} {1} {2} {3}' -f $v[0].ToString($culture),$v[1].ToString($culture),$v[2].ToString($culture),($v[3]+280).ToString($culture)))
+$root.SetAttributeValue('height',($height * ($v[3] + $addedHeight) / $v[3]).ToString($culture))
+$root.SetAttributeValue('viewBox',('{0} {1} {2} {3}' -f $v[0].ToString($culture),$v[1].ToString($culture),$v[2].ToString($culture),($v[3]+$addedHeight).ToString($culture)))
 if ($inputPath -eq $outputFull) {
     $backup = $inputPath + '.before-illuminated-' + (Get-Date -Format 'yyyyMMddHHmmss') + '.svg'
     [IO.File]::Copy($inputPath,$backup,$false)
