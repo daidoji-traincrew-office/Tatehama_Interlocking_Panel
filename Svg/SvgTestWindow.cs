@@ -47,10 +47,12 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly ReceiveClient client;
         private readonly bool ownsClient;
         private readonly bool debugMode;
+        private readonly System.Windows.Threading.DispatcherTimer connectionTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
         private SvgTestWindow debugWindow;
         private readonly ComboBox dataMode = new() { Width = 125, Margin = new Thickness(4), ItemsSource = new[] { "手動モード", "サーバーデータ" }, SelectedIndex = 0 };
         private readonly TextBlock connectionStatus = new() { Text = "未接続", Margin = new Thickness(4), VerticalAlignment = VerticalAlignment.Center };
         private SvgPanelController controller;
+        private bool? displayedConnectionHealthy;
         private SvgPart pressedLayer;
         private PanelOperation pendingRelease;
         private CancellationTokenSource loadCancellation;
@@ -103,11 +105,14 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 ReleasePanelButton();
                 controls.IsEnabled = !IsServerMode;
+                displayedConnectionHealthy = null;
                 if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
                 ShowLayer();
             };
             client.State.Changed += OnReceived;
             client.StatusChanged += OnConnectionStatus;
+            connectionTimer.Tick += (_, _) => UpdateConnectionLight();
+            connectionTimer.Start();
             image.MouseDown += OperatePanel;
             image.MouseUp += (_, e) =>
             {
@@ -194,6 +199,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 e.Cancel = true;
                 if (closing) return;
                 closing = true;
+                connectionTimer.Stop();
                 loadVersion++;
                 loadCancellation?.Cancel();
                 loadCancellation = null;
@@ -238,8 +244,18 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 if (closed) return;
                 connectionStatus.Text = text;
-                if (IsServerMode) controller?.UpdateConnection(client.IsConnected);
+                UpdateConnectionLight();
             }));
+        }
+
+        /// <summary>実接続と定時受信の正常・異常が変わったときだけ通信異常表示灯へ反映する。</summary>
+        private void UpdateConnectionLight()
+        {
+            if (closing || closed || !IsServerMode || controller == null) return;
+            bool healthy = client.IsConnected && client.State.HasRecentScheduledData;
+            if (displayedConnectionHealthy == healthy) return;
+            controller.UpdateConnection(healthy);
+            displayedConnectionHealthy = healthy;
         }
 
         /// <summary>受信値を表示し、選択レイヤーの情報も更新する。</summary>
@@ -257,7 +273,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 pressedLayer = null;
                 if (image.IsMouseCaptured) image.ReleaseMouseCapture();
             }
-            if (IsServerMode) controller?.UpdateConnection(client.IsConnected);
+            UpdateConnectionLight();
             if (layers.SelectedItem is SvgPart layer) UpdateState(layer);
         }
 
@@ -619,6 +635,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 ReleasePanelButton();
                 document = loadedDocument;
                 controller = new SvgPanelController(document);
+                displayedConnectionHealthy = null;
                 controller.SoundRequested += PlayOperationSound;
                 if (!debugMode) ResetServerDisplay();
                 windowTexts.Clear();
