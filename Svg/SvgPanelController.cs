@@ -22,7 +22,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private bool MatchesIlluminatedKind(SvgPart layer, IlluminatedButtonState state)
         {
             var parts = labels[layer];
-            if (!parts.Contains("Button")) return false;
+            if (!parts.Contains("SquareButton") || parts.Contains("Button")) return false;
             return state.Kind == IlluminatedButtonKind.Single
                 ? parts.Contains("ButtonLamp") && !parts.Contains("ButtonUpperLamp") && !parts.Contains("ButtonLowerLamp")
                 : !parts.Contains("ButtonLamp") && parts.Contains("ButtonUpperLamp") && parts.Contains("ButtonLowerLamp");
@@ -171,7 +171,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                         document.SetButtonLamp(layer, "ButtonLowerLamp", litButton.LowerIsLit.Value);
                     }
                     if (playSounds && previousIlluminated.TryGetValue(name, out var before) && before.IsPressed != litButton.IsPressed)
-                        SoundRequested?.Invoke(SvgPanelDocument.IlluminatedButtonSound(litButton.IsPressed));
+                        SoundRequested?.Invoke(SvgPanelDocument.SquareButtonSound(litButton.IsPressed));
                     mapped = true;
                 }
                 if (operations.Contains("TrackLight") && TryLayerTrack(name, out var track, out bool enabled))

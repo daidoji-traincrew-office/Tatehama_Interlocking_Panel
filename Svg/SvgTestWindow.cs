@@ -273,7 +273,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (!debugMode)
             {
                 bool operable = document.GetOperations(layer).Any(part => part.Label == "Lever_Handle"
-                    || part.Label == "KeyLever_Handle" || part.Label == "KeyLever_Key" || part.Label == "Button");
+                    || part.Label == "KeyLever_Handle" || part.Label == "KeyLever_Key" || SvgPanelDocument.IsButtonLabel(part.Label));
                 if (!operable) return;
                 e.Handled = true;
             }
@@ -307,7 +307,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                     SetManualAngle(layer, label, targetAngle, label == "Lever_Handle" || !keySoundPlayed);
                     if (label != "Lever_Handle" && angle != targetAngle) keySoundPlayed = true;
                 }
-                if (operations.Any(part => part.Label == "Button") && image.CaptureMouse())
+                if (operations.Any(part => SvgPanelDocument.IsButtonLabel(part.Label)) && image.CaptureMouse())
                 {
                     pressedLayer = layer;
                     SetManualButton(layer, true);
@@ -553,7 +553,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             document.SetButtonPressed(layer, pressed);
             if (previous != pressed)
             {
-                if (document.IsIlluminatedButton(layer)) PlayOperationSound(SvgPanelDocument.IlluminatedButtonSound(pressed));
+                if (document.IsSquareButton(layer)) PlayOperationSound(SvgPanelDocument.SquareButtonSound(pressed));
                 else PlayManualSound(pressed ? "push" : "pull", 12);
             }
         }
@@ -707,7 +707,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             }
             var state = document.GetState(layer);
             if (operations.Any(p => p.Label == "KeyLever_Key")) AddToggle("キー表示", state.KeyVisible, value => SetManualKeyVisible(layer, value), layer);
-            if (operations.Any(p => p.Label == "Button")) AddToggle("ボタン押下", state.ButtonPressed, value => SetManualButton(layer, value), layer);
+            if (operations.Any(p => SvgPanelDocument.IsButtonLabel(p.Label))) AddToggle("ボタン押下", state.ButtonPressed, value => SetManualButton(layer, value), layer);
             foreach (string label in SvgPanelDocument.ButtonLampLabels.Where(label => operations.Any(p => p.Label == label)))
             {
                 bool lit = label == "ButtonLamp" ? state.ButtonLamp : label == "ButtonUpperLamp" ? state.ButtonUpperLamp : state.ButtonLowerLamp;

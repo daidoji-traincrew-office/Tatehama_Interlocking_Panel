@@ -315,7 +315,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         }
 
         /// <summary>変形を持つ動作ラベルを判定する。</summary>
-        internal static bool IsTransformLabel(string label) => label == "Lever_Handle" || label == "KeyLever_Handle" || label == "KeyLever_Key" || label == "Button";
+        internal static bool IsTransformLabel(string label) => label == "Lever_Handle" || label == "KeyLever_Handle" || label == "KeyLever_Key" || SvgPanelDocument.IsButtonLabel(label);
 
         /// <summary>Inkscape属性を名前空間で取得する。</summary>
         private static string Attribute(XElement element, string name) => (string)element.Attribute(Inkscape + name);

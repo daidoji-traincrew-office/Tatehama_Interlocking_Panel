@@ -116,12 +116,13 @@ PNGを除いたひな形とサンプルをInkscapeの白背景・幅1600px出力
 
 | 部位 | Inkscapeラベル | 動作 |
 | --- | --- | --- |
-| 可動面のグループ | `Button` | 押下で縮小、解放で復元 |
+| 角型の可動面のグループ | `SquareButton` | 押下で縮小、解放で復元 |
 | 単灯の透光面 | `ButtonLamp` | `IsLit` のみで点消灯 |
 | 分割の上面 | `ButtonUpperLamp` | `UpperIsLit` のみで点消灯 |
 | 分割の下面 | `ButtonLowerLamp` | `LowerIsLit` のみで点消灯 |
 
-単灯レイヤーは `Button` + `ButtonLamp`、分割レイヤーは `Button` + 上下2灯を持つ。
+単灯レイヤーは `SquareButton` + `ButtonLamp`、分割レイヤーは `SquareButton` + 上下2灯を持つ。
+`SquareButton` は照光の有無によらず角型の押下面を示し、95%縮小とCTCPの押音・離音を使う。灯ラベルなしの非点灯型も手動操作できるが、通信先は未定のため受信設備への対応付け・操作送信は行わない。
 文字は灯のラベル付き図形の外側に置き、点消灯による文字色変更を避ける。
 受信値の種別と構成が不一致なら送信しない。従来の `Button` だけのレイヤーは従来どおり着点ボタンとして動作する。
 
@@ -208,7 +209,7 @@ dotnet run --project Tests/SvgSmoke/SvgSmoke.csproj -c Release -- Samples/Illumi
 
 灯の初期 `fill` だけを編集すれば、点灯・消灯時に灯面のstrokeも同じ色へ追従する。実装側で連動させるため、既存の灯面に固定色のstrokeがあっても編集不要。線幅と線の透明度は保持する。同梱SVGの灯面はstroke-opacityを0.55に設定。ベゼル・取付外周・文字は灯面のラベル外に置き、色変更の対象にしない。フォールバック時もその灯のfillとstrokeを同じ既定色へ戻す。
 
-点灯式ボタンの `Button` 面は中心を保って95%に縮小し、解放で元へ戻す。固定外枠・点灯状態は変えない。従来の着点ボタンの80%表現は維持する。
+角型ボタンの `SquareButton` 面は中心を保って95%に縮小し、解放で元へ戻す。固定外枠・点灯状態は変えない。従来の着点ボタンの80%表現は維持する。
 
 押音・離音は[CTCPの既存音素材](https://github.com/daidoji-traincrew-office/TatehamaCTCPClient/tree/09fdd687e0572f5f6fbd58b71903f2245d9089ed/sound)の `pressButton.wav` / `releaseButton.wav` を無加工で同梱する。CTCPの `Manager/CTCPManager.cs` と同じ組を、点灯式ボタンの受信状態変化・手動操作の双方で使用。灯だけの変化と同じ押下状態の再受信では鳴らさない。他の部品の音は変更しない。試験は音ファイルのSHA-256一致・選択・回数を検査し、実際の音声出力や実聴は行わない。
 

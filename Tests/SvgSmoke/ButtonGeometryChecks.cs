@@ -27,7 +27,7 @@ internal static class ButtonGeometryChecks
         foreach (var layer in new[] { square, rectangle, split })
         {
             var before = FrameBounds(layer, true);
-            var face = document.GetOperations(layer).Single(p => p.Label == "Button");
+            var face = document.GetOperations(layer).Single(p => p.Label == "SquareButton");
             var releasedFace = Bounds(face.Drawing, face.ParentToWorld, true);
             check(hit.HitTest(new Point(before.X + before.Width / 2, before.Y + before.Height / 2)) == layer, "inserted operation area hits the intended button");
             foreach (bool pressed in new[] { true, false })

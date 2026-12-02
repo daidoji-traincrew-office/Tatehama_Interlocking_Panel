@@ -75,7 +75,7 @@ namespace Tatehama_Interlocking_Panel.Svg
     public sealed class SvgPanelDocument
     {
         /// <summary>操作対象とするラベルの一覧。</summary>
-        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "AcrylicLight", "NumberWindow", "ButtonLamp", "ButtonUpperLamp", "ButtonLowerLamp" };
+        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "SquareButton", "TrackLight", "OtherLight", "AcrylicLight", "NumberWindow", "ButtonLamp", "ButtonUpperLamp", "ButtonLowerLamp" };
         public static readonly string[] ButtonLampLabels = { "ButtonLamp", "ButtonUpperLamp", "ButtonLowerLamp" };
         private static readonly Brush[] TrackLightBrushes = { CreateLightBrush("#42484B"), CreateLightBrush("#DBFAB1"), CreateLightBrush("#FF8C8C") };
         private static readonly Brush[] OtherLightBrushes = { TrackLightBrushes[0], CreateLightBrush("#9CFA4E"), CreateLightBrush("#FEC9B1"), TrackLightBrushes[2], TrackLightBrushes[1] };
@@ -235,14 +235,18 @@ namespace Tatehama_Interlocking_Panel.Svg
         public void SetButtonPressed(SvgPart layer, bool pressed)
         {
             states[layer].ButtonPressed = pressed;
-            ApplyTransform(layer, "Button", 0, pressed ? (IsIlluminatedButton(layer) ? 0.95 : 0.8) : 1);
+            ApplyTransform(layer, "Button", 0, pressed ? 0.8 : 1);
+            ApplyTransform(layer, "SquareButton", 0, pressed ? 0.95 : 1);
         }
 
-        /// <summary>灯の操作部を持つ点灯式ボタンかどうかを判定する。</summary>
-        public bool IsIlluminatedButton(SvgPart layer) => GetOperations(layer).Any(p => ButtonLampLabels.Contains(p.Label));
+        /// <summary>照光の有無によらず、角型の操作部を持つか判定する。</summary>
+        public bool IsSquareButton(SvgPart layer) => GetOperations(layer).Any(p => p.Label == "SquareButton");
+
+        /// <summary>押下・解放を行う操作部のラベルか判定する。</summary>
+        public static bool IsButtonLabel(string label) => label == "Button" || label == "SquareButton";
 
         /// <summary>CTCPと同じ押音・離音のファイル名を返す。</summary>
-        public static string IlluminatedButtonSound(bool pressed) => pressed ? "pressButton.wav" : "releaseButton.wav";
+        public static string SquareButtonSound(bool pressed) => pressed ? "pressButton.wav" : "releaseButton.wav";
 
         /// <summary>点灯式ボタンの一灯だけを変更する。押下・他の灯室・文字は変更しない。</summary>
         public void SetButtonLamp(SvgPart layer, string label, bool lit)

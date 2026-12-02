@@ -143,7 +143,7 @@ JSONの `Characters` は1文字から7行の配列への対応。各行は左か
 既存着点ボタンの `PanelOperation.Button` と `PhysicalButtons` / `Lamps` は変更していない。
 
 仮SVG `Samples/IlluminatedButtons.svg` を追加し、部品照合・表示・押下／解放へ配線した。
-単灯は `ButtonLamp`、上下分割は `ButtonUpperLamp` / `ButtonLowerLamp` を `Button` 内へ配置する。
+単灯は `ButtonLamp`、上下分割は `ButtonUpperLamp` / `ButtonLowerLamp` を `SquareButton` 内へ配置する。
 受信の種別とSVGの灯構成が一致する設備だけを操作できる。旧ボタンへの代替送信は行わない。
 正式素材への置換と実サーバー接続は未完了のため、引き続き基礎段階とする。
 公開参考出典、既存ひな形への追加方法、Windowsでの描画試験は [Samples/README.md](Samples/README.md#角型点灯式ボタンの仮部品) を参照。

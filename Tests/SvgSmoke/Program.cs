@@ -25,6 +25,7 @@ internal static class Program
         }
         string output = Path.GetFullPath(args[1]);
         Directory.CreateDirectory(output);
+        SquareButtonChecks.Run(output, Check);
         ButtonPaletteChecks.Run(path, output, Check);
         DigitScaleChecks.Run(path, Check);
         var document = new SvgPanelLoader().Load(path);
