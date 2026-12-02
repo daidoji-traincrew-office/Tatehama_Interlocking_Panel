@@ -83,9 +83,9 @@ namespace Tatehama_Interlocking_Panel.Svg
         private static readonly Brush[] AcrylicWhiteLightBrushes = { CreateLightBrush("#C4BEB4"), CreateLightBrush("#FFF4CC") };
         private static readonly Brush[][] ButtonLightBrushes = {
             AcrylicWhiteLightBrushes,
-            new[] { CreateLightBrush("#6D3D3B"), CreateLightBrush("#FF8D84") },
-            new[] { CreateLightBrush("#455841"), CreateLightBrush("#B9F27A") },
-            new[] { CreateLightBrush("#8B8055"), CreateLightBrush("#FFE68A") }
+            AcrylicRedLightBrushes,
+            new[] { CreateLightBrush("#4f995a"), CreateLightBrush("#87ED70") },
+            new[] { CreateLightBrush("#B6A438"), CreateLightBrush("#FFE451") }
         };
         private readonly Dictionary<SvgPart, SvgLayerState> states = new Dictionary<SvgPart, SvgLayerState>();
         private readonly Dictionary<SvgPart, List<SvgPart>> operations = new Dictionary<SvgPart, List<SvgPart>>();

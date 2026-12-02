@@ -13,8 +13,8 @@ internal static class ButtonPaletteChecks
     {
         var xml = XDocument.Load(path);
         var colors = new Dictionary<string, string[]> {
-            ["PW"] = new[] { "#C4BEB4", "#FFF4CC" }, ["R"] = new[] { "#6D3D3B", "#FF8D84" },
-            ["G"] = new[] { "#455841", "#B9F27A" }, ["Y"] = new[] { "#8B8055", "#FFE68A" }
+            ["PW"] = new[] { "#C4BEB4", "#FFF4CC" }, ["R"] = new[] { "#6E3A3A", "#FF6A5E" },
+            ["G"] = new[] { "#4f995a", "#87ED70" }, ["Y"] = new[] { "#B6A438", "#FFE451" }
         };
         check(!xml.Descendants().Attributes("data-button-color").Any() && !xml.Descendants(Palette + "palette").Any(), "standard sample needs neither custom attributes nor metadata");
         foreach (string code in Codes)

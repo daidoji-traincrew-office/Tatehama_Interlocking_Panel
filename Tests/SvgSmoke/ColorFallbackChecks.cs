@@ -10,8 +10,8 @@ internal static class ColorFallbackChecks
         XNamespace ink = "http://www.inkscape.org/namespaces/inkscape";
         XNamespace palette = "urn:traincrew:illuminated-button-palette";
         var defaults = new Dictionary<string, string[]> {
-            ["ButtonLamp"] = new[] { "#8B8055", "#FFE68A" },
-            ["ButtonUpperLamp"] = new[] { "#455841", "#B9F27A" },
+            ["ButtonLamp"] = new[] { "#B6A438", "#FFE451" },
+            ["ButtonUpperLamp"] = new[] { "#4f995a", "#87ED70" },
             ["ButtonLowerLamp"] = new[] { "#C4BEB4", "#FFF4CC" }
         };
         foreach (string error in new[] { "unknown", "invalid", "missing", "none", "legacy-unknown", "legacy-missing", "legacy-invalid", "legacy-duplicate" })
@@ -26,7 +26,7 @@ internal static class ColorFallbackChecks
                 foreach (var id in clone.DescendantsAndSelf().Attributes("id")) id.Value += "-fallback-" + label;
                 // 正常な側にはRを指定し、機器既定へ巻き込まれないことを確認する。
                 foreach (var lamp in clone.Descendants().Where(e => SvgPanelDocument.ButtonLampLabels.Contains((string)e.Attribute(ink + "label"))))
-                    lamp.SetAttributeValue("fill", "#6D3D3B");
+                    lamp.SetAttributeValue("fill", "#6E3A3A");
                 foreach (var target in clone.Descendants().Where(e => label == "Both"
                     ? SvgPanelDocument.ButtonLampLabels.Contains((string)e.Attribute(ink + "label"))
                     : (string)e.Attribute(ink + "label") == label))
@@ -55,7 +55,7 @@ internal static class ColorFallbackChecks
                 {
                     foreach (var lamp in document.GetOperations(layer).Where(p => SvgPanelDocument.ButtonLampLabels.Contains(p.Label)))
                     {
-                        string expected = label == "Both" || lamp.Label == label ? defaults[lamp.Label][lit ? 1 : 0] : (lit ? "#FF8D84" : "#6D3D3B");
+                        string expected = label == "Both" || lamp.Label == label ? defaults[lamp.Label][lit ? 1 : 0] : (lit ? "#FF6A5E" : "#6E3A3A");
                         var colors = ButtonPaletteChecks.Fills(lamp.Drawing).ToArray();
                         check(colors.Length > 0 && colors.All(c => c == (Color)ColorConverter.ConvertFromString(expected)), error + ": only the invalid lamp uses its device default");
                         check(ButtonPaletteChecks.Strokes(lamp.Drawing).All(b => b.Color == (Color)ColorConverter.ConvertFromString(expected)), error + ": lamp stroke follows the fallback or valid fill");

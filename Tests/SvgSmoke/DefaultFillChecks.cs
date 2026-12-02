@@ -15,7 +15,7 @@ internal static class DefaultFillChecks
         foreach (string label in new[] { "ButtonLamp", "AcrylicLight" })
         {
             var group = new XElement(svg + "g", new XAttribute(ink + "label", label));
-            foreach (var pair in new[] { ("white", "#C4BEB4"), ("red", label == "ButtonLamp" ? "#6D3D3B" : "#6E3A3A"), ("unknown", "#123456"), ("none", "none") })
+            foreach (var pair in new[] { ("white", "#C4BEB4"), ("red", "#6E3A3A"), ("unknown", "#123456"), ("none", "none") })
                 group.Add(new XElement(svg + "rect", new XAttribute("id", label + "-" + pair.Item1),
                     new XAttribute("width", "10"), new XAttribute("height", "10"), new XAttribute("fill", pair.Item2), new XAttribute("fill-opacity", "0.35")));
             group.Add(new XElement(svg + "g", new XAttribute(ink + "groupmode", "layer"), new XAttribute(ink + "label", label + "-nested"),
@@ -36,8 +36,8 @@ internal static class DefaultFillChecks
                 else document.SetLight(layer, label, lit ? 1 : 0);
                 foreach (var pair in new[] {
                     ("white", lit ? "#FFF4CC" : "#C4BEB4"),
-                    ("red", label == "ButtonLamp" ? (lit ? "#FF8D84" : "#6D3D3B") : (lit ? "#FF6A5E" : "#6E3A3A")),
-                    ("unknown", label == "ButtonLamp" ? (lit ? "#FFE68A" : "#8B8055") : "#123456"), ("nested-fill", "#C4BEB4") })
+                    ("red", lit ? "#FF6A5E" : "#6E3A3A"),
+                    ("unknown", label == "ButtonLamp" ? (lit ? "#FFE451" : "#B6A438") : "#123456"), ("nested-fill", "#C4BEB4") })
                 {
                     var part = document.Parts.Single(p => p.Id == label + "-" + pair.Item1);
                     var fills = Brushes(part.Drawing).ToArray();
@@ -45,7 +45,7 @@ internal static class DefaultFillChecks
                     if (pair.Item1 != "nested-fill") check(fills.All(b => Math.Abs(b.Opacity - 0.35) < 0.001), "initial fill opacity survives toggles");
                 }
                 check(label == "ButtonLamp"
-                    ? ButtonPaletteChecks.Fills(none.Drawing).All(c => c == (Color)ColorConverter.ConvertFromString(lit ? "#FFE68A" : "#8B8055"))
+                    ? ButtonPaletteChecks.Fills(none.Drawing).All(c => c == (Color)ColorConverter.ConvertFromString(lit ? "#FFE451" : "#B6A438"))
                     : ButtonPaletteChecks.Fills(none.Drawing).SequenceEqual(noneBefore), "missing button fill uses Y; acrylic unpainted decoration remains unchanged");
             }
         }

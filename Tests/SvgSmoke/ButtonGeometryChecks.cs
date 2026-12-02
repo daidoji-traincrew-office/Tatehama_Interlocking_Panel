@@ -20,7 +20,7 @@ internal static class ButtonGeometryChecks
         check(SizeIs(FrameBounds(rectangle, true), FrameBounds(split, true).Width, FrameBounds(split, true).Height), "single and split painted outlines match");
         var upper = document.GetOperations(split).Single(p => p.Label == "ButtonUpperLamp");
         var lower = document.GetOperations(split).Single(p => p.Label == "ButtonLowerLamp");
-        var greenOff = Color("#455841");
+        var greenOff = Color("#4f995a");
         var whiteOff = Color("#C4BEB4");
         check(Fill(upper) == greenOff && Fill(lower) == whiteOff, "initial GPW colors are upper G and lower PW");
         var hit = new SvgLayerHitTest(document);
@@ -55,7 +55,7 @@ internal static class ButtonGeometryChecks
             foreach (bool pressed in new[] { true, false })
             {
                 document.SetButtonPressed(split, pressed);
-                check(Fill(upper) == (top ? Color("#B9F27A") : greenOff) && Fill(lower) == (bottom ? Color("#FFF4CC") : whiteOff), "all four GPW combinations survive press/release");
+                check(Fill(upper) == (top ? Color("#87ED70") : greenOff) && Fill(lower) == (bottom ? Color("#FFF4CC") : whiteOff), "all four GPW combinations survive press/release");
             }
         }
         document.SetButtonLamp(split, "ButtonUpperLamp", false);

@@ -36,8 +36,8 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (palette.TryGetValue(code, out var brushes) && brushes != null) return brushes;
             // 色の異常だけを機器既定へ戻す。XMLの構文や構造の検査はローダーに委ねる。
             return label switch {
-                "ButtonLamp" => new[] { ReadBrush("#8B8055"), ReadBrush("#FFE68A") },
-                "ButtonUpperLamp" => new[] { ReadBrush("#455841"), ReadBrush("#B9F27A") },
+                "ButtonLamp" => new[] { ReadBrush("#B6A438"), ReadBrush("#FFE451") },
+                "ButtonUpperLamp" => new[] { ReadBrush("#4f995a"), ReadBrush("#87ED70") },
                 _ => new[] { ReadBrush("#C4BEB4"), ReadBrush("#FFF4CC") }
             };
         }
