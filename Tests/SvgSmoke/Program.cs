@@ -25,6 +25,12 @@ internal static class Program
         }
         string output = Path.GetFullPath(args[1]);
         Directory.CreateDirectory(output);
+        if (args.Contains("--legacy-routes"))
+        {
+            LegacyRouteButtonChecks.Run(path, output, Check);
+            Console.WriteLine($"PASS: {checks} legacy route-button assertions; actual SVG loader and WPF; synthetic server state.");
+            return 0;
+        }
         SquareButtonChecks.Run(output, Check);
         ButtonPaletteChecks.Run(path, output, Check);
         DigitScaleChecks.Run(path, Check);

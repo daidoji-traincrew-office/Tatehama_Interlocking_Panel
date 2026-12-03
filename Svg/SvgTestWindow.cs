@@ -55,6 +55,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private bool? displayedConnectionHealthy;
         private SvgPart pressedLayer;
         private PanelOperation pendingRelease;
+        private bool localRouteButtonPressed;
         private CancellationTokenSource loadCancellation;
         private int loadVersion;
         private bool closed;
@@ -268,7 +269,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
             }
-            if (pressedLayer != null && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
+            if (pressedLayer != null && !localRouteButtonPressed && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
             {
                 pressedLayer = null;
                 if (image.IsMouseCaptured) image.ReleaseMouseCapture();
@@ -297,13 +298,19 @@ namespace Tatehama_Interlocking_Panel.Svg
             {
                 var operation = controller.CreateOperation(layer, right, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 if (operation == null) return;
-                if (operation.Collection == "PhysicalButtons" || operation.Collection == "IlluminatedButtons")
+                if (controller.IsLegacyRouteButton(layer) || operation.Collection == "PhysicalButtons" || operation.Collection == "IlluminatedButtons")
                 {
                     if (!image.CaptureMouse()) return;
                     pressedLayer = layer;
                     pendingRelease = controller.CreateOperation(layer, right, false, true);
+                    localRouteButtonPressed = controller.IsLegacyRouteButton(layer);
+                    if (localRouteButtonPressed)
+                    {
+                        controller.SetLegacyButtonPressed(layer, true);
+                        UpdateState(layer);
+                    }
                 }
-                SendOperation(operation);
+                SendOperation(operation, localRouteButtonPressed ? layer : null);
             }
             else if (debugMode)
             {
@@ -348,25 +355,31 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             var layer = pressedLayer;
             var operation = pendingRelease;
+            bool local = localRouteButtonPressed;
+            localRouteButtonPressed = false;
             pressedLayer = null;
             pendingRelease = null;
             if (image.IsMouseCaptured) image.ReleaseMouseCapture();
             if (layer == null) return;
-            if (operation != null) SendOperation(operation);
-            else if (document != null) { SetManualButton(layer, false); UpdateState(layer); }
+            if (local && document != null) { controller.SetLegacyButtonPressed(layer, false); UpdateState(layer); }
+            if (operation != null) SendOperation(operation, local ? layer : null);
+            else if (!local && document != null) { SetManualButton(layer, false); UpdateState(layer); }
         }
 
         /// <summary>既存の通信契約で操作を送り、失敗を画面へ通知する。</summary>
-        private void SendOperation(PanelOperation operation)
+        private void SendOperation(PanelOperation operation, SvgPart localLayer = null)
         {
-            pendingOperations = Task.WhenAll(pendingOperations, SendOperationAsync(operation));
+            pendingOperations = Task.WhenAll(pendingOperations, SendOperationAsync(operation, localLayer));
         }
 
         /// <summary>送信完了を待機し、画面の終了前に操作を完了させる。</summary>
-        private async Task SendOperationAsync(PanelOperation operation)
+        private async Task SendOperationAsync(PanelOperation operation, SvgPart localLayer)
         {
             if (!await client.SendOperationAsync(operation) && !closed && !closing)
+            {
+                if (localLayer != null) controller?.ForgetLocalEcho(localLayer);
                 connectionStatus.Text = "操作を送信できませんでした";
+            }
         }
 
         /// <summary>全ページを表示領域へ収めるモードかどうか。</summary>
