@@ -297,7 +297,17 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (!operable) return;
                 e.Handled = true;
             }
-            if (IsServerMode && client.IsConnected && controller.HasReceivedOperation(layer))
+            if (IsServerMode && controller.IsRouteCancellationAction(layer))
+            {
+                if (!image.CaptureMouse()) return;
+                pressedLayer = layer;
+                localOnlyButtonPressed = true;
+                SetManualButton(layer, true);
+                var cancellation = controller.HandleRouteCancellation(layer, client.IsConnected);
+                UpdateState(layer);
+                if (cancellation != null) SendOperation(cancellation, layer);
+            }
+            else if (IsServerMode && client.IsConnected && controller.HasReceivedOperation(layer))
             {
                 var operation = controller.CreateOperation(layer, right, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 if (operation == null) return;

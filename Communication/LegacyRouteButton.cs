@@ -8,12 +8,20 @@ using System.Text.RegularExpressions;
 namespace Tatehama_Interlocking_Panel.Communication;
 
 /// <summary>仮のボタン式てこ。既存設備の受信値だけで灯と次の操作を決める。</summary>
-public sealed record LegacyRouteButtonState(bool SourceLit, bool DestinationLit, PanelOperation? Press, PanelOperation? Release);
+public sealed record LegacyRouteButtonState(bool SourceLit, bool DestinationLit, PanelOperation? Press, PanelOperation? Release, PanelOperation? Cancel = null);
 
 public static class LegacyRouteButton
 {
     private static readonly Regex NamePattern = new(@"\A(?<station>TH[0-9]+)_(?:(?<route>[0-9]+[LR])(?:_(?<destination>[^_]+P))?|(?<destination>[^_]+P))\z", RegexOptions.CultureInvariant);
     private sealed record Route(string Lever, int Direction, string? Destination, int? Secured);
+
+    /// <summary>発点を持つ仮ボタンの駅を返す。受信前でも取消待ちを一回で解除するために使う。</summary>
+    public static string? GetOriginStation(string name, bool split)
+    {
+        var match = NamePattern.Match(name);
+        return match.Success && match.Groups["route"].Length > 0
+            && split == (match.Groups["destination"].Length > 0) ? match.Groups["station"].Value : null;
+    }
 
     /// <summary>単灯は発点か着点、分割灯は上が発点・下が着点。欠落や不明状態は操作可能にしない。</summary>
     public static bool TryRead(ReceiveSnapshot snapshot, string name, bool split, out LegacyRouteButtonState? result)
@@ -56,9 +64,7 @@ public static class LegacyRouteButton
         bool destinationLit = destinationName != null && routes.Any(r => r.Destination == destinationName && r.Secured == 1);
         PanelOperation? press = null;
         PanelOperation? release = null;
-        if (sourceLit)
-            press = PanelOperation.Lever(sourceName!, 1);
-        else
+        if (!sourceLit)
         {
             var candidates = destinationName == null ? Array.Empty<Route>() : routes
                 .Where(r => r.Destination == destinationName && levers.GetValueOrDefault(r.Lever, -1) == r.Direction
@@ -73,7 +79,7 @@ public static class LegacyRouteButton
                 press = PanelOperation.Lever(sourceName, sourceDirection);
             // 複数の未確定発点に対応するときは、勝手に一つを選ばない。
         }
-        result = new(sourceLit, destinationLit, press, release);
+        result = new(sourceLit, destinationLit, press, release, sourceLit ? PanelOperation.Lever(sourceName!, 1) : null);
         return true;
     }
 

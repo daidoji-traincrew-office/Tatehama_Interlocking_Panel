@@ -24,15 +24,38 @@ public class LegacyRouteButtonTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void OriginSecondPressCancelsBeforeAndAfterPair(bool secured)
+    public void OriginRequiresExplicitCancellationBeforeAndAfterPair(bool secured)
     {
         Assert.True(LegacyRouteButton.TryRead(Snapshot(a: 2, secured: secured), "TH99_11R", false, out var state));
         Assert.True(state!.SourceLit);
-        Assert.Equal("SetPhysicalLeverData", state.Press!.Method);
-        Assert.Equal("TH99_11", state.Press.Name);
-        Assert.Equal(1, state.Press.Payload.GetProperty("State").GetInt32());
+        Assert.Null(state.Press);
+        Assert.Equal("SetPhysicalLeverData", state.Cancel!.Method);
+        Assert.Equal("TH99_11", state.Cancel.Name);
+        Assert.Equal(1, state.Cancel.Payload.GetProperty("State").GetInt32());
         Assert.Null(state.Release);
     }
+
+    [Fact]
+    public void UnselectedOriginHasNoCancellationAndOppositeDirectionIsNotCancelled()
+    {
+        foreach (int position in new[] { 0, 1 })
+        {
+            Assert.True(LegacyRouteButton.TryRead(Snapshot(a: position), "TH99_11R", false, out var state));
+            Assert.Null(state!.Cancel);
+        }
+        Assert.True(LegacyRouteButton.TryRead(Snapshot(a: 2), "TH99_22L_1P", true, out var split));
+        Assert.Equal("TH99_1P", split!.Press!.Name);
+        Assert.Null(split.Cancel);
+    }
+
+    [Theory]
+    [InlineData("TH99_11R", false, "TH99")]
+    [InlineData("TH99_22L_1P", true, "TH99")]
+    [InlineData("TH99_1P", false, null)]
+    [InlineData("TH99_CANCEL", false, null)]
+    [InlineData("TH99_22L_1P", false, null)]
+    public void CancellationTargetUsesTheButtonsOwnOrigin(string name, bool split, string? station)
+        => Assert.Equal(station, LegacyRouteButton.GetOriginStation(name, split));
 
     [Fact]
     public void SplitChoosesDestinationOnlyForAnUnconfirmedActiveOrigin()

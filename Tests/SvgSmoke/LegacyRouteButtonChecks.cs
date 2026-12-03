@@ -10,11 +10,11 @@ internal static class LegacyRouteButtonChecks
     {
         XNamespace svg = "http://www.w3.org/2000/svg", ink = "http://www.inkscape.org/namespaces/inkscape";
         var xml = new XDocument(new XElement(svg + "svg", new XAttribute("width", 300), new XAttribute("height", 100)));
-        foreach (string name in new[] { "TH99_11R", "TH99_22L_1P", "TH99_33R_2P", "TH99_1P" })
+        foreach (string name in new[] { "TH99_11R", "TH99_22L_1P", "TH99_33R_2P", "TH99_1P", "TH99_CANCEL", "TH98_44R", "TH98_CANCEL" })
         {
             bool split = name.Split('_').Length == 3;
             var face = new XElement(svg + "g", new XAttribute(ink + "label", "SquareButton"));
-            foreach (string label in split ? new[] { "ButtonUpperLamp", "ButtonLowerLamp" } : new[] { "ButtonLamp" })
+            foreach (string label in split ? new[] { "ButtonUpperLamp", "ButtonLowerLamp" } : new[] { name == "TH98_CANCEL" ? "ButtonLowerLamp" : "ButtonLamp" })
                 face.Add(new XElement(svg + "rect", new XAttribute(ink + "label", label), new XAttribute("width", 22), new XAttribute("height", 9),
                     new XAttribute("y", label == "ButtonLowerLamp" ? 9 : 0), new XAttribute("fill", "#C4BEB4")));
             xml.Root!.Add(new XElement(svg + "g", new XAttribute(ink + "groupmode", "layer"), new XAttribute(ink + "label", name), face));
@@ -47,11 +47,48 @@ internal static class LegacyRouteButtonChecks
         check(sounds.Count == 4, "remote destination lamp change emits a pulse for each visible copy");
         sounds.Clear(); controller.Apply(State(a: 2, secured: false));
         check(sounds.Count == 0, "unchanged state is silent");
-        check(controller.CreateOperation(source, false, false).Payload.GetProperty("State").GetInt32() == 1, "origin re-press cancels");
+        check(controller.CreateOperation(source, false, false) == null, "origin re-press does not cancel");
+        var cancel = document.Layers.Single(l => l.Label == "TH99_CANCEL");
+        var destinationOnly = document.Layers.Single(l => l.Label == "TH99_1P");
+        var otherStation = document.Layers.Single(l => l.Label == "TH98_44R");
+        check(!controller.IsRouteCancellationAction(document.Layers.Single(l => l.Label == "TH98_CANCEL")), "lower-lamp-only shape is not a cancel button");
+        check(controller.IsRouteCancellationAction(cancel), "cancel is a local action without a server button");
+        check(controller.HandleRouteCancellation(cancel, false) == null && document.GetState(cancel).ButtonLamp, "cancel lights without sending");
+        controller.SetLegacyButtonPressed(cancel, true); controller.SetLegacyButtonPressed(cancel, false);
+        check(document.GetState(cancel).ButtonLamp && !document.GetState(cancel).ButtonPressed, "cancel lamp survives release");
+        controller.Apply(State(a: 2, secured: true));
+        check(document.GetState(cancel).ButtonLamp, "snapshot preserves cancellation selection");
+        check(!controller.IsRouteCancellationAction(destinationOnly) && !controller.IsRouteCancellationAction(otherStation), "destination-only and other station do not consume cancellation");
+        controller.HandleRouteCancellation(cancel, true);
+        check(document.GetState(cancel).ButtonLamp, "repeated cancel stays armed");
+        var cancellation = controller.HandleRouteCancellation(source, true);
+        check(cancellation?.Method == "SetPhysicalLeverData" && cancellation.Name == "TH99_11"
+            && cancellation.Payload.GetProperty("State").GetInt32() == 1, "selected origin cancellation sends neutral");
+        check(!document.GetState(cancel).ButtonLamp && !controller.IsRouteCancellationAction(source), "cancellation is consumed once");
+        check(document.GetState(source).ButtonLamp && document.GetState(dest).ButtonLowerLamp, "route lamps wait for server state");
+        sounds.Clear(); controller.Apply(State());
+        check(sounds.Count == 4, "cancel echo suppresses origin duplicate sound while both destination copies remain audible");
+        controller.HandleRouteCancellation(cancel, true);
+        check(controller.HandleRouteCancellation(source, true) == null && !document.GetState(cancel).ButtonLamp, "unopened origin consumes cancel without opening");
+        check(controller.CreateOperation(source, false, false)?.Payload.GetProperty("State").GetInt32() == 2, "next ordinary origin press can open again");
+        controller.Apply(State(a: 2));
+        controller.HandleRouteCancellation(cancel, true);
+        check(controller.HandleRouteCancellation(dest, true) == null && !document.GetState(cancel).ButtonLamp, "split cancellation never operates its paired destination");
+        controller.Apply(State(a: 2, b: 0));
+        controller.HandleRouteCancellation(cancel, true);
+        cancellation = controller.HandleRouteCancellation(dest, true);
+        check(cancellation?.Name == "TH99_22" && cancellation.Payload.GetProperty("State").GetInt32() == 1, "split cancels its own active origin");
+        controller.HandleRouteCancellation(cancel, true);
+        check(controller.HandleRouteCancellation(source, false) == null && !document.GetState(cancel).ButtonLamp, "disconnected selection consumes cancellation without sending");
+        controller.Apply(new ReceiveState().Snapshot);
+        controller.HandleRouteCancellation(cancel, false);
+        check(controller.HandleRouteCancellation(source, true) == null && !document.GetState(cancel).ButtonLamp, "missing data consumes cancellation without guessing");
         var bad = new ReceiveState(); bad.AcceptData(State().Data);
         bad.AcceptData(JsonSerializer.SerializeToElement(new { IlluminatedButtons = new[] { new { Name = dest.Label, Kind = 0, IsPressed = false, IsLit = false } } }));
         controller.Apply(bad.Snapshot);
         check(!controller.HasReceivedOperation(dest), "native kind mismatch never falls back to route bridge");
+        controller.HandleRouteCancellation(cancel, true);
+        check(!controller.IsRouteCancellationAction(dest), "native kind mismatch never uses local route cancellation");
         controller.Apply(new ReceiveState().Snapshot);
         check(!controller.HasReceivedOperation(source), "missing route data disables operations");
 
@@ -81,13 +118,35 @@ internal static class LegacyRouteButtonChecks
             actualController.SetLegacyButtonPressed(layer, false);
             check(Math.Abs(face.Drawing.Bounds.Width - initial.Width) < .0001, "actual release restores face");
         }
+        foreach (var actualCancel in actual.Layers.Where(l => l.Label?.EndsWith("_CANCEL") == true && actual.IsSquareButton(l)))
+        {
+            bool CancelLit() => actual.GetState(actualCancel).ButtonLamp;
+            var target = bindings.First(x => x.Pieces[0] == actualCancel.Label.Split('_')[0]);
+            check(actualController.IsRouteCancellationAction(actualCancel), "actual cancel button is recognized");
+            actualController.HandleRouteCancellation(actualCancel, true);
+            actualController.Apply(actualStore.Snapshot, false);
+            check(CancelLit(), "actual cancel lamp survives snapshot");
+            check(actualController.HandleRouteCancellation(target.Layer, true) == null && !CancelLit(),
+                "actual unopened selection consumes cancellation");
+            string selectedLever = target.Pieces[0] + "_" + target.Pieces[1][..^1];
+            int selectedDirection = target.Pieces[1].EndsWith("L") ? 0 : 2;
+            actualStore.AcceptData(JsonSerializer.SerializeToElement(new {
+                PhysicalLevers = bindings.Select(x => x.Pieces[0] + "_" + x.Pieces[1][..^1]).Distinct()
+                    .Select(name => new { Name = name, State = name == selectedLever ? selectedDirection : 1 })
+            }));
+            actualController.Apply(actualStore.Snapshot, false);
+            actualController.HandleRouteCancellation(actualCancel, true);
+            var actualOperation = actualController.HandleRouteCancellation(target.Layer, true);
+            check(actualOperation?.Name == selectedLever && actualOperation.Payload.GetProperty("State").GetInt32() == 1
+                && !CancelLit(), "actual selected source produces one neutral operation");
+        }
     }
 
-    private static ReceiveSnapshot State(int a = 1, bool secured = false)
+    private static ReceiveSnapshot State(int a = 1, bool secured = false, int b = 1)
     {
         var store = new ReceiveState();
         store.AcceptData(JsonSerializer.SerializeToElement(new {
-            PhysicalLevers = new[] { new { Name = "TH99_11", State = a }, new { Name = "TH99_22", State = 1 }, new { Name = "TH99_33", State = 1 } },
+            PhysicalLevers = new[] { new { Name = "TH99_11", State = a }, new { Name = "TH99_22", State = b }, new { Name = "TH99_33", State = 1 } },
             PhysicalButtons = new[] { "1P", "2P", "3P" }.Select(n => new { Name = "TH99_" + n, IsRaised = 0 }),
             Routes = new[] {
                 new { LeverName = "TH99_11", LeverState = 2, DestinationButtonName = "TH99_1P", IsRouteSecured = secured ? 1 : 0 },
