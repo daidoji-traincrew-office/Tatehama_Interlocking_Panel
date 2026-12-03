@@ -56,6 +56,19 @@ public class ReceiveClientTransportTests
         Assert.True(await client.SendOperationAsync(PanelOperation.IlluminatedButton("split", false)));
         Assert.True(await client.SendOperationAsync(PanelOperation.Button("legacy", true)));
         Assert.Equal(1, client.State.Snapshot.Data.GetProperty("PhysicalButtons")[0].GetProperty("IsRaised").GetInt32());
+        // 仮ボタンも既存の送信入口を通す。操作DTOには進路状態を追加しない。
+        client.State.AcceptData(LegacyRouteButtonTests.Snapshot().Data);
+        Assert.True(LegacyRouteButton.TryRead(client.State.Snapshot, "TH99_11R", false, out var origin));
+        Assert.True(await client.SendOperationAsync(origin!.Press!));
+        Assert.True(LegacyRouteButton.TryRead(client.State.Snapshot, "TH99_22L_1P", true, out var destination));
+        Assert.Equal("SetDestinationButtonState", destination!.Press!.Method);
+        Assert.True(await client.SendOperationAsync(destination.Press));
+        Assert.Equal(1, client.State.Snapshot.Data.GetProperty("PhysicalButtons").EnumerateArray().Single(b => b.GetProperty("Name").GetString() == "TH99_1P").GetProperty("IsRaised").GetInt32());
+        Assert.True(await client.SendOperationAsync(destination.Release!));
+        Assert.Equal(0, client.State.Snapshot.Data.GetProperty("PhysicalButtons").EnumerateArray().Single(b => b.GetProperty("Name").GetString() == "TH99_1P").GetProperty("IsRaised").GetInt32());
+        Assert.True(LegacyRouteButton.TryRead(client.State.Snapshot, "TH99_11R", false, out var cancel));
+        Assert.Equal(1, cancel!.Press!.Payload.GetProperty("State").GetInt32());
+        Assert.True(await client.SendOperationAsync(cancel.Press));
         await connection.StopAsync(TestContext.Current.CancellationToken);
         Assert.False(await client.SendOperationAsync(PanelOperation.IlluminatedButton("split", true)));
         Assert.True(IlluminatedButtonState.TryRead(client.State.Snapshot, "split", out var retained));
@@ -76,6 +89,16 @@ public class ReceiveClientTransportTests
             IlluminatedButtons = new[] { new { Name = "single", Kind = 0, IsPressed = false, IsLit = true } }
         });
 
-        public JsonElement SetDestinationButtonState(JsonElement operation) => operation;
+        public JsonElement SetPhysicalLeverData(JsonElement operation)
+        {
+            Assert.Equal(2, operation.EnumerateObject().Count());
+            return operation;
+        }
+
+        public JsonElement SetDestinationButtonState(JsonElement operation)
+        {
+            Assert.Equal(3, operation.EnumerateObject().Count());
+            return operation;
+        }
     }
 }
