@@ -123,6 +123,17 @@ GaussianBlur / Offset / Flood / Composite / Mergeに対応する。
 編集内容は表示に即時反映し、「保存」でJSONへ保存する。
 初期JSONは実行フォルダーの `NumberWindowCharacters.json`。起動時に読み込み、欠落・破損時は組込初期値を使ってログへ記録する。
 
+配布する字形の原本はリポジトリ直下の `NumberWindowCharacters.json` とする。
+文字パターン編集の既定の保存先は実行フォルダーなので、そこで保存しただけでは配布用原本は更新されない。
+配布する編集内容は「保存」でリポジトリ直下の原本へ保存するか、保存済みJSONを確認して原本へコピーし、コミットする。
+ビルドはこの原本を組込初期値と実行・発行フォルダーのJSONの両方に使用し、単一ファイル発行でもJSONを実行ファイルの隣に残す。
+実行フォルダーの正常なJSONが文字集合と未定義字形を丸ごと置き換える優先順位は変わらない。
+更新版を展開する前に利用者の編集済みJSONを別の場所へ保存し、必要なら展開後に戻す。
+
+配布確認はPowerShell 7で `pwsh -NoProfile -ExecutionPolicy Bypass -File Build/VerifyNumberWindowPatterns.ps1` を実行する。
+一時フォルダーに発行・検証し、同梱JSONと原本の一致、英字・漢字のWPF表示、外部設定優先、欠落・破損時の組込設定を確認する。
+自己完結版は `-SelfContained` を付ける。検証はサーバー接続やリリースを行わず、ローカル設定を変更しない。
+
 JSONの `Characters` は1文字から7行の配列への対応。各行は左から5桁の `0`（消灯）/ `1`（点灯）。
 `Fallback` も同じ7行形式。文字はUnicodeスカラー単位で扱う。
 `SvgPanelDocument.SetNumberWindowText` と `NumberWindowCharacterPatterns` は編集画面から独立して使用できる。
