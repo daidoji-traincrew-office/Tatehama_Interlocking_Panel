@@ -8,7 +8,7 @@ using Tatehama_Interlocking_Panel.Communication;
 namespace Tatehama_Interlocking_Panel.Svg
 {
     /// <summary>SVGの部品種類とレイヤー名を受信設備名へ対応付ける。</summary>
-    public sealed class SvgPanelController
+    public sealed partial class SvgPanelController
     {
         private readonly SvgPanelDocument document;
         private readonly NumberWindowCharacterPatterns patterns;
@@ -110,24 +110,25 @@ namespace Tatehama_Interlocking_Panel.Svg
             var panelButtons = document.Layers.Where(candidate => TryRouteButtonShape(candidate, out _)
                     && AllowsLegacyButton(GetEquipmentName(candidate), native))
                 .Select(candidate => (GetEquipmentName(candidate), labels[candidate].Contains("ButtonUpperLamp"))).ToArray();
-            return LegacyRouteButton.TryRead(snapshot, name, split, out state, panelButtons);
+            return LegacyRouteButton.TryRead(snapshot, name, split, out state, panelButtons, (lever, direction) => OriginMode(lever, direction) != OriginKind.Lever);
         }
 
         private void ApplyLegacyButton(SvgPart layer, string name, LegacyRouteButtonState state, LegacyRouteButtonState previous, bool playSounds, bool localDestinationEcho)
         {
             legacyButtons[layer] = state;
+            bool destinationLit = state.DestinationLit && !IsDestinationDeferred(state.DestinationName) && !pendingDestinations.Contains(state.DestinationName);
             if (labels[layer].Contains("ButtonLamp"))
-                document.SetButtonLamp(layer, "ButtonLamp", name.EndsWith("P", StringComparison.Ordinal) ? state.DestinationLit : state.SourceLit);
+                document.SetButtonLamp(layer, "ButtonLamp", name.EndsWith("P", StringComparison.Ordinal) ? destinationLit : state.SourceLit);
             else
             {
                 document.SetButtonLamp(layer, "ButtonUpperLamp", state.SourceLit);
-                document.SetButtonLamp(layer, "ButtonLowerLamp", state.DestinationLit);
+                document.SetButtonLamp(layer, "ButtonLowerLamp", destinationLit);
             }
             if (previous == null) return;
-            bool sourceChanged = previous.SourceLit != state.SourceLit;
+            bool sourceChanged = previous.SourceLit != state.SourceLit && !resolvedOrigins.Contains(state.SourceName);
             // 確保状態の変化は灯だけに反映する。着点の扱いは押下受信の立ち上がりで一回の押し離しにする。
             bool destinationChanged = !previous.DestinationPressed && state.DestinationPressed
-                && squareDestinations.Contains(state.DestinationName);
+                && squareDestinations.Contains(state.DestinationName) && !silencedDestinations.Contains(state.DestinationName);
             if (localEchoes.TryGetValue(layer, out var echo))
             {
                 if (clock.GetUtcNow() > echo.Until) localEchoes.Remove(layer);
@@ -265,12 +266,15 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
             }
             ResolveEquipmentNames(snapshot);
+            UpdateOriginPresentations(snapshot, previousValues, playSounds);
             var previousSquareDestinations = new HashSet<string>(squareDestinations, StringComparer.Ordinal);
             squareDestinations.Clear();
             // 先に全角ボタンを照合し、SVGのレイヤー順によらず従来着点の表示・音を抑える。
             foreach (var layer in document.Layers)
                 if (TryLegacyButton(layer, GetEquipmentName(layer), snapshot, out var state))
                 {
+                    if (OriginMode(state.SourceName, state.SourceDirection) == OriginKind.Pending)
+                        state = state with { SourceLit = false, ActiveDestinations = Array.Empty<string>() };
                     legacyButtons[layer] = state;
                     squareDestinations.UnionWith(state.ActiveDestinations);
                 }
@@ -281,7 +285,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 {
                     bool squareDestination = item.Key.StartsWith("PhysicalButtons/", StringComparison.Ordinal)
                         && (squareDestinations.Contains(Text(item.Value, "Name")) || previousSquareDestinations.Contains(Text(item.Value, "Name")));
-                    if (!squareDestination && previousValues.TryGetValue(item.Key, out var previous))
+                    if (!squareDestination && !silencedDestinations.Contains(Text(item.Value, "Name")) && previousValues.TryGetValue(item.Key, out var previous))
                         PlayChange(item.Key.Substring(0, item.Key.IndexOf('/')), previous, item.Value);
                 }
             messages.Clear();
@@ -299,7 +303,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 bool mapped = IsCableFailure(name);
                 if (operations.Contains("Lever_Handle") && values.TryGetValue("PhysicalLevers/" + name, out var lever) && Integer(lever, "State") >= 0 && Integer(lever, "State") <= 2)
                 {
-                    document.SetAngle(layer, "Lever_Handle", (Integer(lever, "State") - 1) * SvgPanelDocument.GetRotationAngle("Lever_Handle"));
+                    document.SetAngle(layer, "Lever_Handle", ShowConventionalLever(name, Integer(lever, "State"))
+                        ? (Integer(lever, "State") - 1) * SvgPanelDocument.GetRotationAngle("Lever_Handle") : 0);
                     mapped = true;
                 }
                 if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever) && Integer(keyLever, "State") >= 0 && Integer(keyLever, "State") <= 2)
@@ -312,7 +317,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
                 if (!IsIlluminatedLayer(layer) && operations.Contains("Button") && values.TryGetValue("PhysicalButtons/" + name, out var button))
                 {
-                    document.SetButtonPressed(layer, !squareDestinations.Contains(name) && Integer(button, "IsRaised") == 1);
+                    document.SetButtonPressed(layer, !squareDestinations.Contains(name) && !pendingDestinations.Contains(name) && Integer(button, "IsRaised") == 1);
                     mapped = true;
                 }
                 if (IsIlluminatedLayer(layer) && IlluminatedButtonState.TryRead(snapshot, name, out var litButton) && MatchesIlluminatedKind(layer, litButton))
@@ -329,6 +334,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                         SoundRequested?.Invoke(SvgPanelDocument.SquareButtonSound(litButton.IsPressed));
                     mapped = true;
                 }
+                if (previousLegacy.ContainsKey(layer) && !legacyButtons.ContainsKey(layer) && !illuminated.ContainsKey(name))
+                    foreach (string lamp in SvgPanelDocument.ButtonLampLabels) document.SetButtonLamp(layer, lamp, false);
                 if (legacyButtons.TryGetValue(layer, out var legacy))
                 {
                     ApplyLegacyButton(layer, name, legacy, previousLegacy.GetValueOrDefault(layer), playSounds, localDestinationEchoes.Contains(legacy.DestinationName));
@@ -348,6 +355,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
                 if (operations.Length > 0 && !mapped) messages.Add($"受信データ未照合: {layer.Label}");
             }
+            FlushPendingOperationSounds();
         }
 
         /// <summary>軌道名の完全一致を優先し、分岐表示は全転てつ器条件が一致したときだけ有効にする。</summary>
@@ -499,7 +507,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                 _ => false
             }));
             if (!mapped) return;
-            if (collection == "PhysicalLevers" && Integer(previous, "State") != Integer(current, "State")) Sound("switch", 8);
+            if (collection == "PhysicalLevers" && Integer(previous, "State") != Integer(current, "State")
+                && !SuppressConventionalLeverSound(name, Integer(current, "State"))) Sound("switch", 8);
             if (collection == "PhysicalButtons" && Integer(previous, "IsRaised") != Integer(current, "IsRaised"))
                 Sound(Integer(current, "IsRaised") == 1 ? "push" : "pull", 12);
             if (collection == "PhysicalKeyLevers")

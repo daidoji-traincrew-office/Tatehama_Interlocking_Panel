@@ -106,6 +106,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             dataMode.SelectionChanged += (_, _) =>
             {
                 ReleasePanelButton();
+                controller?.ResetOriginPresentation();
                 controls.IsEnabled = !IsServerMode;
                 displayedConnectionHealthy = null;
                 if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
@@ -113,7 +114,11 @@ namespace Tatehama_Interlocking_Panel.Svg
             };
             client.State.Changed += OnReceived;
             client.StatusChanged += OnConnectionStatus;
-            connectionTimer.Tick += (_, _) => UpdateConnectionLight();
+            connectionTimer.Tick += (_, _) =>
+            {
+                UpdateConnectionLight();
+                if (!closing && !closed && IsServerMode) controller?.FlushPendingOperationSounds();
+            };
             connectionTimer.Start();
             image.MouseDown += OperatePanel;
             image.MouseUp += (_, e) =>
@@ -254,6 +259,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateConnectionLight()
         {
             if (closing || closed || !IsServerMode || controller == null) return;
+            if (!client.IsConnected) controller.ResetOriginPresentation();
             bool healthy = client.IsConnected && client.State.HasRecentScheduledData;
             if (displayedConnectionHealthy == healthy) return;
             controller.UpdateConnection(healthy);
@@ -323,7 +329,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                         UpdateState(layer);
                     }
                 }
-                SendOperation(operation, localRouteButtonPressed ? layer : null);
+                SendOperation(operation, layer);
             }
             else
             {
@@ -390,9 +396,12 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>送信完了を待機し、画面の終了前に操作を完了させる。</summary>
         private async Task SendOperationAsync(PanelOperation operation, SvgPart localLayer)
         {
+            var operationController = controller;
+            var forgetOrigin = operationController?.RememberLocalOperation(localLayer, operation);
             if (!await client.SendOperationAsync(operation) && !closed && !closing)
             {
-                if (localLayer != null) controller?.ForgetLocalEcho(localLayer);
+                forgetOrigin?.Invoke();
+                if (localLayer != null) operationController?.ForgetLocalEcho(localLayer);
                 connectionStatus.Text = "操作を送信できませんでした";
             }
         }

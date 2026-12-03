@@ -10,6 +10,8 @@ namespace Tatehama_Interlocking_Panel.Communication;
 /// <summary>仮のボタン式てこ。既存設備の受信値だけで灯と次の操作を決める。</summary>
 public sealed record LegacyRouteButtonState(bool SourceLit, bool DestinationLit, PanelOperation? Press, PanelOperation? Release, PanelOperation? Cancel = null)
 {
+    public string? SourceName { get; init; }
+    public int SourceDirection { get; init; }
     public string? DestinationName { get; init; }
     public bool DestinationPressed { get; init; }
     public IReadOnlyList<string> ActiveDestinations { get; init; } = Array.Empty<string>();
@@ -28,8 +30,20 @@ public static class LegacyRouteButton
             && split == (match.Groups["destination"].Length > 0) ? match.Groups["station"].Value : null;
     }
 
+    public static bool TryGetOrigin(string name, bool split, out string? lever, out int direction)
+    {
+        lever = null;
+        direction = 1;
+        var match = NamePattern.Match(name);
+        if (GetOriginStation(name, split) is not string station) return false;
+        string route = match.Groups["route"].Value;
+        lever = station + "_" + route[..^1];
+        direction = route.EndsWith("L", StringComparison.Ordinal) ? 0 : 2;
+        return true;
+    }
+
     /// <summary>単灯は発点か着点、分割灯は上が発点・下が着点。欠落や不明状態は操作可能にしない。</summary>
-    public static bool TryRead(ReceiveSnapshot snapshot, string name, bool split, out LegacyRouteButtonState? result, IReadOnlyCollection<(string Name, bool Split)>? panelButtons = null)
+    public static bool TryRead(ReceiveSnapshot snapshot, string name, bool split, out LegacyRouteButtonState? result, IReadOnlyCollection<(string Name, bool Split)>? panelButtons = null, Func<string, int, bool>? useSquareOrigin = null)
     {
         result = null;
         var match = NamePattern.Match(name);
@@ -73,6 +87,7 @@ public static class LegacyRouteButton
             // 発点と着点がともに盤上の角ボタンに対応する進路だけを扱い、従来方式と跨いで組にしない。
             routes.RemoveAll(r => !panelOrigins.Contains((r.Lever, r.Direction)) || r.Destination == null || !panelDestinations.Contains(r.Destination));
         }
+        if (useSquareOrigin != null) routes.RemoveAll(r => !useSquareOrigin(r.Lever, r.Direction));
         var origins = routes.Where(r => (sourceName != null && r.Lever == sourceName && r.Direction == sourceDirection)
             || (destinationName != null && r.Destination == destinationName)).Select(r => (r.Lever, r.Direction)).ToHashSet();
         var relevant = routes.Where(r => origins.Contains((r.Lever, r.Direction))).ToArray();
@@ -106,6 +121,8 @@ public static class LegacyRouteButton
         }
         result = new(sourceLit, destinationLit, press, release, sourceLit ? PanelOperation.Lever(sourceName!, 1) : null)
         {
+            SourceName = sourceName,
+            SourceDirection = sourceDirection,
             DestinationName = destinationName,
             DestinationPressed = destinationName != null && buttons[destinationName] == 1,
             // この角ボタンが発点の間だけ、対応する従来着点ボタンの表示・音を角ボタンへ寄せる。

@@ -44,6 +44,7 @@ internal static class Program
         if (args.Contains("--legacy-routes"))
         {
             LegacyRouteButtonChecks.Run(path, output, Check);
+            SharedOriginChecks.Run(output, Check);
             Console.WriteLine($"PASS: {checks} legacy route-button assertions; actual SVG loader and WPF; synthetic server state.");
             return 0;
         }
