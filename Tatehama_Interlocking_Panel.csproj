@@ -21,11 +21,13 @@
     <PackageReference Include="OpenIddict.Client.SystemIntegration" Version="7.9.0" />
     <PackageReference Include="OpenIddict.Client.SystemNetHttp" Version="7.9.0" />
     <PackageReference Include="OpenIddict.EntityFrameworkCore" Version="7.9.0" />
+    <PackageReference Include="NAudio.WinMM" Version="2.2.1" />
     <PackageReference Include="SharpVectors" Version="1.8.5" />
     <EmbeddedResource Include="NumberWindowCharacters.json" />
     <None Update="NumberWindowCharacters.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="Samples\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Sound\*.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="ThirdPartyNotices\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <!-- Git管理するSVGを配布用に収集する。 -->
   <Target Name="CollectPanelSvg" BeforeTargets="AssignTargetPaths" Condition="'$(CreatePanelSvgLink)' != 'true'">
