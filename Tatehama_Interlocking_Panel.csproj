@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="ServerAddress.example.cs" Condition="Exists('ServerAddress.cs')" />
+    <Compile Remove="Tests\**\*.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.34" />
@@ -22,7 +23,7 @@
     <PackageReference Include="OpenIddict.EntityFrameworkCore" Version="7.9.0" />
     <PackageReference Include="SharpVectors" Version="1.8.5" />
     <EmbeddedResource Include="NumberWindowCharacters.json" />
-    <None Update="NumberWindowCharacters.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="NumberWindowCharacters.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="Samples\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Sound\*.wav" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
