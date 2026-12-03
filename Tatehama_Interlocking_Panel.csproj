@@ -10,6 +10,7 @@
     <CreatePanelSvgLink Condition="'$(CreatePanelSvgLink)' == ''">false</CreatePanelSvgLink>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="Tests/**/*.cs" />
     <Compile Remove="ServerAddress.example.cs" Condition="Exists('ServerAddress.cs')" />
   </ItemGroup>
   <ItemGroup>

@@ -27,6 +27,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         public int DrawingOrder { get; internal set; }
         /// <summary>対応するWPFベクター描画。</summary>
         public Drawing Drawing { get; internal set; }
+        /// <summary>SVGで宣言された非点灯・点灯ブラシ。未宣言の旧SVGはnull。</summary>
+        internal Brush[] ButtonLampBrushes { get; set; }
         /// <summary>初期のローカル変換行列。</summary>
         public Matrix InitialTransform { get; internal set; } = Matrix.Identity;
         /// <summary>初期文書座標系の回転中心。</summary>
@@ -56,6 +58,9 @@ namespace Tatehama_Interlocking_Panel.Svg
         public bool KeyVisible { get; internal set; } = true;
         /// <summary>ボタンの押下状態。</summary>
         public bool ButtonPressed { get; internal set; }
+        public bool ButtonLamp { get; internal set; }
+        public bool ButtonUpperLamp { get; internal set; }
+        public bool ButtonLowerLamp { get; internal set; }
         /// <summary>軌道表示灯の操作状態。</summary>
         public int TrackLight { get; internal set; } = -1;
         /// <summary>アクリル表示灯の操作状態。</summary>
@@ -70,11 +75,18 @@ namespace Tatehama_Interlocking_Panel.Svg
     public sealed class SvgPanelDocument
     {
         /// <summary>操作対象とするラベルの一覧。</summary>
-        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "TrackLight", "OtherLight", "AcrylicLight", "NumberWindow" };
+        public static readonly string[] OperationLabels = { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key", "Button", "SquareButton", "TrackLight", "OtherLight", "AcrylicLight", "NumberWindow", "ButtonLamp", "ButtonUpperLamp", "ButtonLowerLamp" };
+        public static readonly string[] ButtonLampLabels = { "ButtonLamp", "ButtonUpperLamp", "ButtonLowerLamp" };
         private static readonly Brush[] TrackLightBrushes = { CreateLightBrush("#42484B"), CreateLightBrush("#DBFAB1"), CreateLightBrush("#FF8C8C") };
         private static readonly Brush[] OtherLightBrushes = { TrackLightBrushes[0], CreateLightBrush("#9CFA4E"), CreateLightBrush("#FEC9B1"), TrackLightBrushes[2], TrackLightBrushes[1] };
         private static readonly Brush[] AcrylicRedLightBrushes = { CreateLightBrush("#6E3A3A"), CreateLightBrush("#FF6A5E") };
         private static readonly Brush[] AcrylicWhiteLightBrushes = { CreateLightBrush("#C4BEB4"), CreateLightBrush("#FFF4CC") };
+        private static readonly Brush[][] ButtonLightBrushes = {
+            AcrylicWhiteLightBrushes,
+            AcrylicRedLightBrushes,
+            new[] { CreateLightBrush("#4f995a"), CreateLightBrush("#87ED70") },
+            new[] { CreateLightBrush("#B6A438"), CreateLightBrush("#FFE451") }
+        };
         private readonly Dictionary<SvgPart, SvgLayerState> states = new Dictionary<SvgPart, SvgLayerState>();
         private readonly Dictionary<SvgPart, List<SvgPart>> operations = new Dictionary<SvgPart, List<SvgPart>>();
         private readonly Dictionary<SvgPart, int> leverPositions = new Dictionary<SvgPart, int>();
@@ -175,6 +187,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                 states.Add(layer, state);
             }
             CaptureFills(Drawing);
+            foreach (var layer in Layers)
+                foreach (var label in GetOperations(layer).Select(part => part.Label).Where(ButtonLampLabels.Contains).Distinct())
+                    SetButtonLamp(layer, label, false);
             foreach (var window in Parts.Where(p => p.Label == "NumberWindow"))
                 numberWindows.Add(window, new SvgNumberWindowDisplay(window));
         }
@@ -221,6 +236,33 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             states[layer].ButtonPressed = pressed;
             ApplyTransform(layer, "Button", 0, pressed ? 0.8 : 1);
+            ApplyTransform(layer, "SquareButton", 0, pressed ? 0.95 : 1);
+        }
+
+        /// <summary>照光の有無によらず、角型の操作部を持つか判定する。</summary>
+        public bool IsSquareButton(SvgPart layer) => GetOperations(layer).Any(p => p.Label == "SquareButton");
+
+        /// <summary>押下・解放を行う操作部のラベルか判定する。</summary>
+        public static bool IsButtonLabel(string label) => label == "Button" || label == "SquareButton";
+
+        /// <summary>CTCPと同じ押音・離音のファイル名を返す。</summary>
+        public static string SquareButtonSound(bool pressed) => pressed ? "pressButton.wav" : "releaseButton.wav";
+
+        /// <summary>点灯式ボタンの一灯だけを変更する。押下・他の灯室・文字は変更しない。</summary>
+        public void SetButtonLamp(SvgPart layer, string label, bool lit)
+        {
+            var state = states[layer];
+            switch (label)
+            {
+                case "ButtonLamp": state.ButtonLamp = lit; break;
+                case "ButtonUpperLamp": state.ButtonUpperLamp = lit; break;
+                case "ButtonLowerLamp": state.ButtonLowerLamp = lit; break;
+                default: throw new ArgumentException("点灯式ボタンの灯室ラベルではありません。", nameof(label));
+            }
+            foreach (var part in GetOperations(layer).Where(p => p.Label == label))
+            {
+                PaintButtonLight(part.Drawing, lit, ButtonLightBrushes[label == "ButtonLamp" ? 3 : label == "ButtonUpperLamp" ? 2 : 0], part.ButtonLampBrushes);
+            }
         }
 
         /// <summary>表示灯の塗りを変更する。線の塗りは保持する。</summary>
@@ -336,6 +378,43 @@ namespace Tatehama_Interlocking_Panel.Svg
                     fill.Freeze();
                 }
                 Paint(drawing, fill);
+            }
+        }
+
+        /// <summary>初期の消灯色で点灯色を選ぶ。色が不明なら灯の既定色とし、別レイヤーには波及させない。</summary>
+        private void PaintButtonLight(Drawing drawing, bool lit, Brush[] fallback, Brush[] declared)
+        {
+            if (drawing is DrawingGroup group)
+            {
+                foreach (var child in group.Children)
+                    if (!layerDrawings.Contains(child)) PaintButtonLight(child, lit, fallback, declared);
+            }
+            else if (drawing != null && initialFills.TryGetValue(drawing, out var initial))
+            {
+                var brushes = initial is SolidColorBrush color
+                    ? ButtonLightBrushes.FirstOrDefault(pair => ((SolidColorBrush)pair[0]).Color == color.Color) : null;
+                Brush fill = (declared ?? brushes ?? fallback)[lit ? 1 : 0];
+                double opacity = initial?.Opacity ?? 1;
+                if (opacity != 1)
+                {
+                    fill = fill.Clone();
+                    fill.Opacity = opacity;
+                    fill.Freeze();
+                }
+                if (drawing is GeometryDrawing geometry)
+                {
+                    geometry.Brush = fill;
+                    // 灯面の線も塗りの色へ追従させる。線幅・線の透明度と他部品は保持する。
+                    if (geometry.Pen?.Brush != null)
+                    {
+                        var pen = geometry.Pen.Clone();
+                        var stroke = new SolidColorBrush(((SolidColorBrush)fill).Color) { Opacity = pen.Brush.Opacity };
+                        stroke.Freeze();
+                        pen.Brush = stroke;
+                        geometry.Pen = pen;
+                    }
+                }
+                else if (drawing is GlyphRunDrawing glyph) glyph.ForegroundBrush = fill;
             }
         }
 

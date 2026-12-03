@@ -55,6 +55,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         private bool? displayedConnectionHealthy;
         private SvgPart pressedLayer;
         private PanelOperation pendingRelease;
+        private bool localRouteButtonPressed;
+        private bool localOnlyButtonPressed;
         private CancellationTokenSource loadCancellation;
         private int loadVersion;
         private bool closed;
@@ -104,6 +106,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             dataMode.SelectionChanged += (_, _) =>
             {
                 ReleasePanelButton();
+                controller?.ResetOriginPresentation();
                 controls.IsEnabled = !IsServerMode;
                 displayedConnectionHealthy = null;
                 if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
@@ -111,7 +114,11 @@ namespace Tatehama_Interlocking_Panel.Svg
             };
             client.State.Changed += OnReceived;
             client.StatusChanged += OnConnectionStatus;
-            connectionTimer.Tick += (_, _) => UpdateConnectionLight();
+            connectionTimer.Tick += (_, _) =>
+            {
+                UpdateConnectionLight();
+                if (!closing && !closed && IsServerMode) controller?.FlushPendingOperationSounds();
+            };
             connectionTimer.Start();
             image.MouseDown += OperatePanel;
             image.MouseUp += (_, e) =>
@@ -252,6 +259,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateConnectionLight()
         {
             if (closing || closed || !IsServerMode || controller == null) return;
+            if (!client.IsConnected) controller.ResetOriginPresentation();
             bool healthy = client.IsConnected && client.State.HasRecentScheduledData;
             if (displayedConnectionHealthy == healthy) return;
             controller.UpdateConnection(healthy);
@@ -268,7 +276,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
             }
-            if (pressedLayer != null && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
+            // ローカルだけの押下は、受信の有無にかかわらずマウス解放まで維持する。
+            if (pressedLayer != null && localOnlyButtonPressed) document?.SetButtonPressed(pressedLayer, true);
+            if (pressedLayer != null && !localRouteButtonPressed && !localOnlyButtonPressed && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
             {
                 pressedLayer = null;
                 if (image.IsMouseCaptured) image.ReleaseMouseCapture();
@@ -289,30 +299,47 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (!debugMode)
             {
                 bool operable = document.GetOperations(layer).Any(part => part.Label == "Lever_Handle"
-                    || part.Label == "KeyLever_Handle" || part.Label == "KeyLever_Key" || part.Label == "Button");
+                    || part.Label == "KeyLever_Handle" || part.Label == "KeyLever_Key" || SvgPanelDocument.IsButtonLabel(part.Label));
                 if (!operable) return;
                 e.Handled = true;
             }
-            if (IsServerMode && client.IsConnected && controller.HasReceivedOperation(layer))
+            if (IsServerMode && controller.IsRouteCancellationAction(layer))
+            {
+                if (!image.CaptureMouse()) return;
+                pressedLayer = layer;
+                localOnlyButtonPressed = true;
+                SetManualButton(layer, true);
+                var cancellation = controller.HandleRouteCancellation(layer, client.IsConnected);
+                UpdateState(layer);
+                if (cancellation != null) SendOperation(cancellation, layer);
+            }
+            else if (IsServerMode && client.IsConnected && controller.HasReceivedOperation(layer))
             {
                 var operation = controller.CreateOperation(layer, right, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift));
                 if (operation == null) return;
-                if (operation.Collection == "PhysicalButtons")
+                if (controller.IsLegacyRouteButton(layer) || operation.Collection == "PhysicalButtons" || operation.Collection == "IlluminatedButtons")
                 {
                     if (!image.CaptureMouse()) return;
                     pressedLayer = layer;
                     pendingRelease = controller.CreateOperation(layer, right, false, true);
+                    localRouteButtonPressed = controller.IsLegacyRouteButton(layer);
+                    if (localRouteButtonPressed)
+                    {
+                        controller.SetLegacyButtonPressed(layer, true);
+                        UpdateState(layer);
+                    }
                 }
-                SendOperation(operation);
+                SendOperation(operation, layer);
             }
-            else if (debugMode)
+            else
             {
                 var operations = document.GetOperations(layer).ToList();
+                if (!debugMode && !operations.Any(part => SvgPanelDocument.IsButtonLabel(part.Label))) return;
                 var state = document.GetState(layer);
                 bool keySoundPlayed = false;
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && operations.Any(part => part.Label == "KeyLever_Key"))
+                if (debugMode && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && operations.Any(part => part.Label == "KeyLever_Key"))
                     SetManualKeyVisible(layer, !state.KeyVisible);
-                else foreach (string label in new[] { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key" })
+                else if (debugMode) foreach (string label in new[] { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key" })
                 {
                     if (!operations.Any(part => part.Label == label)) continue;
                     int angle = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
@@ -323,14 +350,14 @@ namespace Tatehama_Interlocking_Panel.Svg
                     SetManualAngle(layer, label, targetAngle, label == "Lever_Handle" || !keySoundPlayed);
                     if (label != "Lever_Handle" && angle != targetAngle) keySoundPlayed = true;
                 }
-                if (operations.Any(part => part.Label == "Button") && image.CaptureMouse())
+                if (operations.Any(part => SvgPanelDocument.IsButtonLabel(part.Label)) && image.CaptureMouse())
                 {
                     pressedLayer = layer;
+                    localOnlyButtonPressed = true;
                     SetManualButton(layer, true);
                 }
                 UpdateState(layer);
             }
-            else return;
             e.Handled = true;
         }
 
@@ -348,25 +375,35 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             var layer = pressedLayer;
             var operation = pendingRelease;
+            bool local = localRouteButtonPressed;
+            localRouteButtonPressed = false;
+            localOnlyButtonPressed = false;
             pressedLayer = null;
             pendingRelease = null;
             if (image.IsMouseCaptured) image.ReleaseMouseCapture();
             if (layer == null) return;
-            if (operation != null) SendOperation(operation);
-            else if (document != null) { SetManualButton(layer, false); UpdateState(layer); }
+            if (local && document != null) { controller.SetLegacyButtonPressed(layer, false); UpdateState(layer); }
+            if (operation != null) SendOperation(operation, local ? layer : null);
+            else if (!local && document != null) { SetManualButton(layer, false); UpdateState(layer); }
         }
 
         /// <summary>既存の通信契約で操作を送り、失敗を画面へ通知する。</summary>
-        private void SendOperation(PanelOperation operation)
+        private void SendOperation(PanelOperation operation, SvgPart localLayer = null)
         {
-            pendingOperations = Task.WhenAll(pendingOperations, SendOperationAsync(operation));
+            pendingOperations = Task.WhenAll(pendingOperations, SendOperationAsync(operation, localLayer));
         }
 
         /// <summary>送信完了を待機し、画面の終了前に操作を完了させる。</summary>
-        private async Task SendOperationAsync(PanelOperation operation)
+        private async Task SendOperationAsync(PanelOperation operation, SvgPart localLayer)
         {
+            var operationController = controller;
+            var forgetOrigin = operationController?.RememberLocalOperation(localLayer, operation);
             if (!await client.SendOperationAsync(operation) && !closed && !closing)
+            {
+                forgetOrigin?.Invoke();
+                if (localLayer != null) operationController?.ForgetLocalEcho(localLayer);
                 connectionStatus.Text = "操作を送信できませんでした";
+            }
         }
 
         /// <summary>全ページを表示領域へ収めるモードかどうか。</summary>
@@ -567,7 +604,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         {
             bool previous = document.GetState(layer).ButtonPressed;
             document.SetButtonPressed(layer, pressed);
-            if (previous != pressed) PlayManualSound(pressed ? "push" : "pull", 12);
+            if (previous != pressed)
+            {
+                if (document.IsSquareButton(layer)) PlayOperationSound(SvgPanelDocument.SquareButtonSound(pressed));
+                else PlayManualSound(pressed ? "push" : "pull", 12);
+            }
         }
 
         /// <summary>手動の鍵の挿抜時に従来の鍵束音と挿抜音を鳴らす。</summary>
@@ -692,6 +733,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 document.SetLight(layer, "TrackLight", 0);
                 document.SetLight(layer, "OtherLight", 0);
                 document.SetLight(layer, "AcrylicLight", 0);
+                foreach (string label in SvgPanelDocument.ButtonLampLabels) document.SetButtonLamp(layer, label, false);
                 document.SetNumberWindowPattern(layer, NumberWindowPattern.Off);
             }
         }
@@ -719,7 +761,13 @@ namespace Tatehama_Interlocking_Panel.Svg
             }
             var state = document.GetState(layer);
             if (operations.Any(p => p.Label == "KeyLever_Key")) AddToggle("キー表示", state.KeyVisible, value => SetManualKeyVisible(layer, value), layer);
-            if (operations.Any(p => p.Label == "Button")) AddToggle("ボタン押下", state.ButtonPressed, value => SetManualButton(layer, value), layer);
+            if (operations.Any(p => SvgPanelDocument.IsButtonLabel(p.Label))) AddToggle("ボタン押下", state.ButtonPressed, value => SetManualButton(layer, value), layer);
+            foreach (string label in SvgPanelDocument.ButtonLampLabels.Where(label => operations.Any(p => p.Label == label)))
+            {
+                bool lit = label == "ButtonLamp" ? state.ButtonLamp : label == "ButtonUpperLamp" ? state.ButtonUpperLamp : state.ButtonLowerLamp;
+                string caption = label == "ButtonLamp" ? "単灯" : label == "ButtonUpperLamp" ? "上灯" : "下灯";
+                AddToggle(caption + " 点灯", lit, value => document.SetButtonLamp(layer, label, value), layer);
+            }
             foreach (var label in new[] { "TrackLight", "OtherLight", "AcrylicLight" }.Where(label => operations.Any(p => p.Label == label)))
             {
                 var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(2) };
@@ -791,7 +839,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateState(SvgPart layer)
         {
             var state = document.GetState(layer);
-            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\nAcrylicLight {(state.AcrylicLight < 0 ? "初期色" : state.AcrylicLight == 0 ? "消灯" : "点灯")}\nNumberWindow {state.NumberWindow?.ToString() ?? "任意パターン"}\n入れ子の変形は外側優先。詳細はログ参照。";
+            status.Text = $"現在状態\nレバー {state.LeverAngle}° / キーレバー {state.KeyLeverAngle}°\nキー {state.KeyAngle}° / 表示 {state.KeyVisible}\nボタン {state.ButtonPressed} / 単灯 {state.ButtonLamp} / 上 {state.ButtonUpperLamp} / 下 {state.ButtonLowerLamp}\nTrackLight {LightName(state.TrackLight, false)} / OtherLight {LightName(state.OtherLight, true)}\nAcrylicLight {(state.AcrylicLight < 0 ? "初期色" : state.AcrylicLight == 0 ? "消灯" : "点灯")}\nNumberWindow {state.NumberWindow?.ToString() ?? "任意パターン"}\n入れ子の変形は外側優先。詳細はログ参照。";
         }
     }
 }

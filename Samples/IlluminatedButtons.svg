@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="620" height="330" viewBox="0 0 620 330">
+  <title>TRAIN CREW 仮部品：角型点灯式ボタン</title>
+  <desc>独自作図。DEMO名は実設備ではない。押下と灯は独立し、分割は上下個別。</desc>
+  <rect width="620" height="330" fill="#4B6464" />
+  <text id="demo-illuminated-heading" x="24" y="32" font-family="sans-serif" font-size="18" fill="#fff">角型点灯式ボタン / 仮ひな形</text>
+  <text id="demo-illuminated-instructions" x="24" y="310" font-family="sans-serif" font-size="13" fill="#fff">面を押して離す：押下／解放　　灯は手動パネルで個別に切替</text>
+  <g id="demo-illuminated-swatches" font-family="sans-serif" font-size="10" fill="#fff">
+    <text x="130.0" y="185.0">色パレット：上＝非点灯／下＝点灯</text>
+    <text x="150.0" y="220.0">PW</text>
+    <rect id="demo-palette-PW-unlit" x="150.0" y="228.0" width="30" height="20" fill="#C4BEB4" />
+    <rect id="demo-palette-PW-lit" x="150.0" y="254.0" width="30" height="20" fill="#FFF4CC" />
+    <text x="210.0" y="220.0">R</text>
+    <rect id="demo-palette-R-unlit" x="210.0" y="228.0" width="30" height="20" fill="#6D3D3B" />
+    <rect id="demo-palette-R-lit" x="210.0" y="254.0" width="30" height="20" fill="#FF8D84" />
+    <text x="270.0" y="220.0">G</text>
+    <rect id="demo-palette-G-unlit" x="270.0" y="228.0" width="30" height="20" fill="#455841" />
+    <rect id="demo-palette-G-lit" x="270.0" y="254.0" width="30" height="20" fill="#B9F27A" />
+    <text x="330.0" y="220.0">Y</text>
+    <rect id="demo-palette-Y-unlit" x="330.0" y="228.0" width="30" height="20" fill="#8B8055" />
+    <rect id="demo-palette-Y-lit" x="330.0" y="254.0" width="30" height="20" fill="#FFE68A" />
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="DEMO_ILLUMINATED_SINGLE" id="demo-illuminated-single" transform="translate(90 105) scale(1.1811023622047244)">
+    <text x="9.0" y="-15" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#fff">単灯 Y</text>
+    <rect x="0" y="0" width="18" height="18" fill="#1c2022" id="demo-illuminated-single-frame" rx="0.4" />
+    <g inkscape:label="Button" id="demo-single-face">
+      <rect x="0.8" y="0.8" width="16.4" height="16.4" fill="#adb2aa" stroke="#d8ded5" stroke-width="0.2" />
+      <rect x="1.7" y="1.7" width="14.6" height="14.6" fill="#8B8055" id="demo-single-lamp" stroke="#8B8055" stroke-width="0.2" stroke-opacity="0.55" inkscape:label="ButtonLamp" />
+    </g>
+    <text x="9.0" y="32" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#fff">公称 18×18 mm</text>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="DEMO_ILLUMINATED_SPLIT" id="demo-illuminated-split" transform="translate(240 105) scale(1.1811023622047244)">
+    <text x="11.0" y="-15" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#fff">上下分割 GPW</text>
+    <rect x="0" y="0" width="22" height="18" fill="#1c2022" id="demo-illuminated-split-frame" rx="0.4" />
+    <g inkscape:label="Button" id="demo-split-face">
+      <rect x="0.8" y="0.8" width="20.4" height="16.4" fill="#adb2aa" stroke="#d8ded5" stroke-width="0.2" />
+      <rect x="1.7" y="1.7" width="18.6" height="7" fill="#455841" id="demo-upper-lamp" stroke="#455841" stroke-width="0.2" stroke-opacity="0.55" inkscape:label="ButtonUpperLamp" />
+      <rect x="1.7" y="9.3" width="18.6" height="7" fill="#C4BEB4" id="demo-lower-lamp" stroke="#C4BEB4" stroke-width="0.2" stroke-opacity="0.55" inkscape:label="ButtonLowerLamp" />
+    </g>
+    <text x="11.0" y="32" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#fff">公称 22×18 mm</text>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="DEMO_ILLUMINATED_SINGLE_18_18" id="demo-single-18_18" transform="translate(390 105) scale(1.1811023622047244)">
+    <text x="9.0" y="-15" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#fff">単灯 PW</text>
+    <rect x="0" y="0" width="18" height="18" fill="#1c2022" id="demo-single-18_18-frame" rx="0.4" />
+    <g inkscape:label="Button" id="demo-single-18_18-face">
+      <rect x="0.8" y="0.8" width="16.4" height="16.4" fill="#adb2aa" stroke="#d8ded5" stroke-width="0.2" />
+      <rect x="1.7" y="1.7" width="14.6" height="14.6" fill="#C4BEB4" id="demo-single-18_18-lamp" stroke="#C4BEB4" stroke-width="0.2" stroke-opacity="0.55" inkscape:label="ButtonLamp" />
+    </g>
+    <text x="9.0" y="32" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#fff">公称 18×18 mm</text>
+  </g>
+  <g inkscape:groupmode="layer" inkscape:label="DEMO_ILLUMINATED_SINGLE_18_22" id="demo-single-18_22" transform="translate(540 105) scale(1.1811023622047244)">
+    <text x="11.0" y="-15" text-anchor="middle" font-family="sans-serif" font-size="10" fill="#fff">単灯 R</text>
+    <rect x="0" y="0" width="22" height="18" fill="#1c2022" id="demo-single-18_22-frame" rx="0.4" />
+    <g inkscape:label="Button" id="demo-single-18_22-face">
+      <rect x="0.8" y="0.8" width="20.4" height="16.4" fill="#adb2aa" stroke="#d8ded5" stroke-width="0.2" />
+      <rect x="1.7" y="1.7" width="18.6" height="14.6" fill="#6D3D3B" id="demo-single-18_22-lamp" stroke="#6D3D3B" stroke-width="0.2" stroke-opacity="0.55" inkscape:label="ButtonLamp" />
+    </g>
+    <text x="11.0" y="32" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#fff">公称 22×18 mm</text>
+  </g>
+</svg>

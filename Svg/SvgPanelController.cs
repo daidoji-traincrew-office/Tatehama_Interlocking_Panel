@@ -8,13 +8,155 @@ using Tatehama_Interlocking_Panel.Communication;
 namespace Tatehama_Interlocking_Panel.Svg
 {
     /// <summary>SVGの部品種類とレイヤー名を受信設備名へ対応付ける。</summary>
-    public sealed class SvgPanelController
+    public sealed partial class SvgPanelController
     {
         private readonly SvgPanelDocument document;
         private readonly NumberWindowCharacterPatterns patterns;
         private readonly Dictionary<SvgPart, string[]> labels;
         private readonly Dictionary<string, JsonElement> values = new();
         private readonly List<string> messages = new();
+        private readonly Dictionary<string, IlluminatedButtonState> illuminated = new();
+        private readonly Dictionary<SvgPart, LegacyRouteButtonState> legacyButtons = new();
+        private readonly Dictionary<SvgPart, (bool? Source, bool? Destination, DateTimeOffset Until)> localEchoes = new();
+        private readonly HashSet<string> squareDestinations = new(StringComparer.Ordinal);
+        private readonly TimeProvider clock;
+        private readonly HashSet<string> cancellationStations = new(StringComparer.Ordinal);
+        private JsonElement nativeButtons;
+        private static readonly Regex cancelButtonName = new(@"\A(?<station>TH[0-9]+)_CANCEL\z", RegexOptions.CultureInvariant);
+
+        private bool TryRouteButtonShape(SvgPart layer, out bool split)
+        {
+            split = false;
+            if (layer == null || !labels.TryGetValue(layer, out var parts)
+                || !parts.Contains("SquareButton") || parts.Contains("Button")) return false;
+            bool single = parts.Contains("ButtonLamp") && !parts.Contains("ButtonUpperLamp") && !parts.Contains("ButtonLowerLamp");
+            split = !parts.Contains("ButtonLamp") && parts.Contains("ButtonUpperLamp") && parts.Contains("ButtonLowerLamp");
+            return single || split;
+        }
+
+        private static bool AllowsLegacyButton(string name, JsonElement native) =>
+            native.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined
+            || (native.ValueKind == JsonValueKind.Array && !native.EnumerateArray().Any(item => Text(item, "Name") == name));
+
+        private string GetCancelStation(SvgPart layer)
+        {
+            if (!TryRouteButtonShape(layer, out bool split) || split) return null;
+            string name = GetEquipmentName(layer);
+            var match = cancelButtonName.Match(name);
+            return match.Success && AllowsLegacyButton(name, nativeButtons) ? match.Groups["station"].Value : null;
+        }
+
+        /// <summary>取消待ちのローカル操作か。分割ボタンは発点として選び、正式設備には適用しない。</summary>
+        public bool IsRouteCancellationAction(SvgPart layer)
+        {
+            if (GetCancelStation(layer) != null) return true;
+            return TryRouteButtonShape(layer, out bool split) && AllowsLegacyButton(GetEquipmentName(layer), nativeButtons)
+                && cancellationStations.Contains(LegacyRouteButton.GetOriginStation(GetEquipmentName(layer), split) ?? "");
+        }
+
+        /// <summary>取消を待機または一回だけ実行する。未開通・未受信・切断時も発点選択で待機を解除する。</summary>
+        public PanelOperation HandleRouteCancellation(SvgPart layer, bool canSend)
+        {
+            string station = GetCancelStation(layer);
+            if (station != null)
+            {
+                cancellationStations.Add(station);
+                UpdateCancellationLamps();
+                return null;
+            }
+            if (!IsRouteCancellationAction(layer) || !TryRouteButtonShape(layer, out bool split)) return null;
+            station = LegacyRouteButton.GetOriginStation(GetEquipmentName(layer), split);
+            cancellationStations.Remove(station);
+            UpdateCancellationLamps();
+            var operation = canSend && legacyButtons.TryGetValue(layer, out var state) ? state.Cancel : null;
+            if (operation != null) localEchoes[layer] = (false, null, clock.GetUtcNow().AddSeconds(5));
+            return operation;
+        }
+
+        private void UpdateCancellationLamps()
+        {
+            foreach (var layer in document.Layers)
+            {
+                string station = GetCancelStation(layer);
+                if (station != null) document.SetButtonLamp(layer, "ButtonLamp", cancellationStations.Contains(station));
+            }
+        }
+
+        /// <summary>既存てこ・着点へ仮接続している角型ボタンか。</summary>
+        public bool IsLegacyRouteButton(SvgPart layer) => layer != null && legacyButtons.ContainsKey(layer);
+
+        /// <summary>仮接続の押し離しは受信値から独立したローカル操作とする。</summary>
+        public void SetLegacyButtonPressed(SvgPart layer, bool pressed)
+        {
+            if (document.GetState(layer).ButtonPressed == pressed) return;
+            document.SetButtonPressed(layer, pressed);
+            SoundRequested?.Invoke(SvgPanelDocument.SquareButtonSound(pressed));
+            if (pressed && legacyButtons.TryGetValue(layer, out var state) && state.Press != null)
+                localEchoes[layer] = state.Press.Collection == "PhysicalLevers"
+                    ? (!state.SourceLit, null, clock.GetUtcNow().AddSeconds(5))
+                    : (null, true, clock.GetUtcNow().AddSeconds(5));
+        }
+
+        /// <summary>失敗した操作の応答待ちを解除する。自動再送はしない。</summary>
+        public void ForgetLocalEcho(SvgPart layer) => localEchoes.Remove(layer);
+
+        private bool TryLegacyButton(SvgPart layer, string name, ReceiveSnapshot snapshot, out LegacyRouteButtonState state)
+        {
+            state = null;
+            if (!TryRouteButtonShape(layer, out bool split)) return false;
+            // 正式設備が存在する場合は種別不一致・不正値も含めて仮経路へ代替しない。
+            var native = Property(snapshot.Data, "IlluminatedButtons");
+            if (!AllowsLegacyButton(name, native)) return false;
+            var panelButtons = document.Layers.Where(candidate => TryRouteButtonShape(candidate, out _)
+                    && AllowsLegacyButton(GetEquipmentName(candidate), native))
+                .Select(candidate => (GetEquipmentName(candidate), labels[candidate].Contains("ButtonUpperLamp"))).ToArray();
+            return LegacyRouteButton.TryRead(snapshot, name, split, out state, panelButtons, (lever, direction) => OriginMode(lever, direction) != OriginKind.Lever);
+        }
+
+        private void ApplyLegacyButton(SvgPart layer, string name, LegacyRouteButtonState state, LegacyRouteButtonState previous, bool playSounds, bool localDestinationEcho)
+        {
+            legacyButtons[layer] = state;
+            bool destinationLit = state.DestinationLit && !IsDestinationDeferred(state.DestinationName) && !pendingDestinations.Contains(state.DestinationName);
+            if (labels[layer].Contains("ButtonLamp"))
+                document.SetButtonLamp(layer, "ButtonLamp", name.EndsWith("P", StringComparison.Ordinal) ? destinationLit : state.SourceLit);
+            else
+            {
+                document.SetButtonLamp(layer, "ButtonUpperLamp", state.SourceLit);
+                document.SetButtonLamp(layer, "ButtonLowerLamp", destinationLit);
+            }
+            if (previous == null) return;
+            bool sourceChanged = previous.SourceLit != state.SourceLit && !resolvedOrigins.Contains(state.SourceName);
+            // 確保状態の変化は灯だけに反映する。着点の扱いは押下受信の立ち上がりで一回の押し離しにする。
+            bool destinationChanged = !previous.DestinationPressed && state.DestinationPressed
+                && squareDestinations.Contains(state.DestinationName) && !silencedDestinations.Contains(state.DestinationName);
+            if (localEchoes.TryGetValue(layer, out var echo))
+            {
+                if (clock.GetUtcNow() > echo.Until) localEchoes.Remove(layer);
+                else if ((sourceChanged && echo.Source == state.SourceLit) || (destinationChanged && echo.Destination == state.DestinationPressed))
+                {
+                    if (echo.Source == state.SourceLit) sourceChanged = false;
+                    if (echo.Destination == state.DestinationPressed) destinationChanged = false;
+                    localEchoes.Remove(layer);
+                }
+            }
+            if (playSounds && (sourceChanged || (destinationChanged && !localDestinationEcho)))
+            {
+                SoundRequested?.Invoke(SvgPanelDocument.SquareButtonSound(true));
+                SoundRequested?.Invoke(SvgPanelDocument.SquareButtonSound(false));
+            }
+        }
+
+
+        private bool IsIlluminatedLayer(SvgPart layer) => layer != null && labels[layer].Any(SvgPanelDocument.ButtonLampLabels.Contains);
+
+        private bool MatchesIlluminatedKind(SvgPart layer, IlluminatedButtonState state)
+        {
+            var parts = labels[layer];
+            if (!parts.Contains("SquareButton") || parts.Contains("Button")) return false;
+            return state.Kind == IlluminatedButtonKind.Single
+                ? parts.Contains("ButtonLamp") && !parts.Contains("ButtonUpperLamp") && !parts.Contains("ButtonLowerLamp")
+                : !parts.Contains("ButtonLamp") && parts.Contains("ButtonUpperLamp") && parts.Contains("ButtonLowerLamp");
+        }
         private readonly Dictionary<SvgPart, string> equipmentNames = new();
         private readonly HashSet<string> correctionWarnings = new(StringComparer.Ordinal);
         private static readonly Regex trackPointConditions = new Regex(@"\A(?:W(?<point>[^WNR]+?)(?<state>[NR]))+\z", RegexOptions.CultureInvariant);
@@ -26,9 +168,10 @@ namespace Tatehama_Interlocking_Panel.Svg
         public event Action<string> SoundRequested;
 
         /// <summary>レイヤー所属の動作要素を記録する。</summary>
-        public SvgPanelController(SvgPanelDocument document, NumberWindowCharacterPatterns patterns = null)
+        public SvgPanelController(SvgPanelDocument document, NumberWindowCharacterPatterns patterns = null, TimeProvider clock = null)
         {
             this.document = document;
+            this.clock = clock ?? TimeProvider.System;
             this.patterns = patterns;
             labels = document.Layers.ToDictionary(layer => layer, layer => document.GetOperations(layer).Select(part => part.Label).Distinct().ToArray());
             foreach (var layer in document.Layers)
@@ -67,6 +210,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private bool HasEquipment(SvgPart layer, string name, ReceiveSnapshot snapshot, bool requireUniqueTrack = false)
         {
             var operations = labels[layer];
+            if (IsIlluminatedLayer(layer)) return (IlluminatedButtonState.TryRead(snapshot, name, out var button) && MatchesIlluminatedKind(layer, button)) || TryLegacyButton(layer, name, snapshot, out _);
             if (IsCableFailure(name)) return true;
             if (operations.Contains("Lever_Handle") && values.ContainsKey("PhysicalLevers/" + name)) return true;
             if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.ContainsKey("PhysicalKeyLevers/" + name)) return true;
@@ -102,6 +246,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>不変の受信スナップショットをUIスレッドで表示する。</summary>
         public void Apply(ReceiveSnapshot snapshot, bool playSounds = true)
         {
+            nativeButtons = Property(snapshot.Data, "IlluminatedButtons");
+            var previousLegacy = new Dictionary<SvgPart, LegacyRouteButtonState>(legacyButtons);
+            legacyButtons.Clear();
+            var previousIlluminated = new Dictionary<string, IlluminatedButtonState>(illuminated);
+            illuminated.Clear();
             var previousValues = new Dictionary<string, JsonElement>(values);
             values.Clear();
             foreach (string collection in new[] { "TrackCircuits", "Points", "PhysicalLevers", "PhysicalKeyLevers", "PhysicalButtons", "Retsubans" })
@@ -117,19 +266,45 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
             }
             ResolveEquipmentNames(snapshot);
+            UpdateOriginPresentations(snapshot, previousValues, playSounds);
+            var previousSquareDestinations = new HashSet<string>(squareDestinations, StringComparer.Ordinal);
+            squareDestinations.Clear();
+            // 先に全角ボタンを照合し、SVGのレイヤー順によらず従来着点の表示・音を抑える。
+            foreach (var layer in document.Layers)
+                if (TryLegacyButton(layer, GetEquipmentName(layer), snapshot, out var state))
+                {
+                    if (OriginMode(state.SourceName, state.SourceDirection) == OriginKind.Pending)
+                        state = state with { SourceLit = false, ActiveDestinations = Array.Empty<string>() };
+                    legacyButtons[layer] = state;
+                    squareDestinations.UnionWith(state.ActiveDestinations);
+                }
+            var localDestinationEchoes = localEchoes.Where(item => item.Value.Destination == true && clock.GetUtcNow() <= item.Value.Until)
+                .Select(item => legacyButtons.GetValueOrDefault(item.Key)?.DestinationName).OfType<string>().ToHashSet(StringComparer.Ordinal);
             if (playSounds)
                 foreach (var item in values)
-                    if (previousValues.TryGetValue(item.Key, out var previous)) PlayChange(item.Key.Substring(0, item.Key.IndexOf('/')), previous, item.Value);
+                {
+                    bool squareDestination = item.Key.StartsWith("PhysicalButtons/", StringComparison.Ordinal)
+                        && (squareDestinations.Contains(Text(item.Value, "Name")) || previousSquareDestinations.Contains(Text(item.Value, "Name")));
+                    if (!squareDestination && !silencedDestinations.Contains(Text(item.Value, "Name")) && previousValues.TryGetValue(item.Key, out var previous))
+                        PlayChange(item.Key.Substring(0, item.Key.IndexOf('/')), previous, item.Value);
+                }
             messages.Clear();
             messages.AddRange(correctionWarnings);
             foreach (var layer in document.Layers)
             {
                 string name = GetEquipmentName(layer);
                 var operations = labels[layer];
+                string cancelStation = GetCancelStation(layer);
+                if (cancelStation != null)
+                {
+                    document.SetButtonLamp(layer, "ButtonLamp", cancellationStations.Contains(cancelStation));
+                    continue;
+                }
                 bool mapped = IsCableFailure(name);
                 if (operations.Contains("Lever_Handle") && values.TryGetValue("PhysicalLevers/" + name, out var lever) && Integer(lever, "State") >= 0 && Integer(lever, "State") <= 2)
                 {
-                    document.SetAngle(layer, "Lever_Handle", (Integer(lever, "State") - 1) * SvgPanelDocument.GetRotationAngle("Lever_Handle"));
+                    document.SetAngle(layer, "Lever_Handle", ShowConventionalLever(name, Integer(lever, "State"))
+                        ? (Integer(lever, "State") - 1) * SvgPanelDocument.GetRotationAngle("Lever_Handle") : 0);
                     mapped = true;
                 }
                 if ((operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever) && Integer(keyLever, "State") >= 0 && Integer(keyLever, "State") <= 2)
@@ -140,10 +315,32 @@ namespace Tatehama_Interlocking_Panel.Svg
                     document.SetKeyVisible(layer, Boolean(keyLever, "IsKeyInserted"));
                     mapped = true;
                 }
-                if (operations.Contains("Button") && values.TryGetValue("PhysicalButtons/" + name, out var button))
+                if (!IsIlluminatedLayer(layer) && operations.Contains("Button") && values.TryGetValue("PhysicalButtons/" + name, out var button))
                 {
-                    document.SetButtonPressed(layer, Integer(button, "IsRaised") == 1);
+                    document.SetButtonPressed(layer, !squareDestinations.Contains(name) && !pendingDestinations.Contains(name) && Integer(button, "IsRaised") == 1);
                     mapped = true;
+                }
+                if (IsIlluminatedLayer(layer) && IlluminatedButtonState.TryRead(snapshot, name, out var litButton) && MatchesIlluminatedKind(layer, litButton))
+                {
+                    illuminated[name] = litButton;
+                    document.SetButtonPressed(layer, litButton.IsPressed);
+                    if (litButton.Kind == IlluminatedButtonKind.Single) document.SetButtonLamp(layer, "ButtonLamp", litButton.IsLit.Value);
+                    else
+                    {
+                        document.SetButtonLamp(layer, "ButtonUpperLamp", litButton.UpperIsLit.Value);
+                        document.SetButtonLamp(layer, "ButtonLowerLamp", litButton.LowerIsLit.Value);
+                    }
+                    if (playSounds && previousIlluminated.TryGetValue(name, out var before) && before.IsPressed != litButton.IsPressed)
+                        SoundRequested?.Invoke(SvgPanelDocument.SquareButtonSound(litButton.IsPressed));
+                    mapped = true;
+                }
+                if (previousLegacy.ContainsKey(layer) && !legacyButtons.ContainsKey(layer) && !illuminated.ContainsKey(name))
+                    foreach (string lamp in SvgPanelDocument.ButtonLampLabels) document.SetButtonLamp(layer, lamp, false);
+                if (legacyButtons.TryGetValue(layer, out var legacy))
+                {
+                    ApplyLegacyButton(layer, name, legacy, previousLegacy.GetValueOrDefault(layer), playSounds, localDestinationEchoes.Contains(legacy.DestinationName));
+                    mapped = true;
+                    if (legacy.Press == null && !legacy.SourceLit && !legacy.DestinationLit) messages.Add($"仮ボタン操作候補なし・複数候補: {layer.Label}");
                 }
                 if (operations.Contains("TrackLight") && TryLayerTrack(name, out var track, out bool enabled))
                 {
@@ -158,6 +355,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
                 if (operations.Length > 0 && !mapped) messages.Add($"受信データ未照合: {layer.Label}");
             }
+            FlushPendingOperationSounds();
         }
 
         /// <summary>軌道名の完全一致を優先し、分岐表示は全転てつ器条件が一致したときだけ有効にする。</summary>
@@ -263,6 +461,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>操作部品に対応する同名設備を受信済みか判定する。</summary>
         public bool HasReceivedOperation(SvgPart layer)
         {
+            if (IsLegacyRouteButton(layer)) return legacyButtons[layer].Press != null;
+            if (IsIlluminatedLayer(layer)) return illuminated.TryGetValue(GetEquipmentName(layer), out var state) && MatchesIlluminatedKind(layer, state);
             return HasPartValue(layer, "Lever_Handle", "PhysicalLevers")
                 || HasPartValue(layer, "KeyLever_Handle", "PhysicalKeyLevers")
                 || HasPartValue(layer, "KeyLever_Key", "PhysicalKeyLevers")
@@ -273,7 +473,10 @@ namespace Tatehama_Interlocking_Panel.Svg
         public PanelOperation CreateOperation(SvgPart layer, bool rightClick, bool shift, bool release = false)
         {
             if (layer == null) return null;
+            if (legacyButtons.TryGetValue(layer, out var legacy)) return release ? legacy.Release : legacy.Press;
             string name = GetEquipmentName(layer);
+            if (IsIlluminatedLayer(layer))
+                return HasReceivedOperation(layer) ? PanelOperation.IlluminatedButton(name, !release) : null;
             if (HasPartValue(layer, "Button", "PhysicalButtons")) return PanelOperation.Button(name, !release);
             if (!release && (HasPartValue(layer, "KeyLever_Handle", "PhysicalKeyLevers") || HasPartValue(layer, "KeyLever_Key", "PhysicalKeyLevers")) && values.TryGetValue("PhysicalKeyLevers/" + name, out var keyLever))
             {
@@ -299,12 +502,13 @@ namespace Tatehama_Interlocking_Panel.Svg
             bool mapped = document.Layers.Any(layer => (collection switch
             {
                 "PhysicalLevers" => GetEquipmentName(layer) == name && labels[layer].Contains("Lever_Handle"),
-                "PhysicalButtons" => GetEquipmentName(layer) == name && labels[layer].Contains("Button"),
+                "PhysicalButtons" => GetEquipmentName(layer) == name && !IsIlluminatedLayer(layer) && labels[layer].Contains("Button"),
                 "PhysicalKeyLevers" => GetEquipmentName(layer) == name && (labels[layer].Contains("KeyLever_Handle") || labels[layer].Contains("KeyLever_Key")),
                 _ => false
             }));
             if (!mapped) return;
-            if (collection == "PhysicalLevers" && Integer(previous, "State") != Integer(current, "State")) Sound("switch", 8);
+            if (collection == "PhysicalLevers" && Integer(previous, "State") != Integer(current, "State")
+                && !SuppressConventionalLeverSound(name, Integer(current, "State"))) Sound("switch", 8);
             if (collection == "PhysicalButtons" && Integer(previous, "IsRaised") != Integer(current, "IsRaised"))
                 Sound(Integer(current, "IsRaised") == 1 ? "push" : "pull", 12);
             if (collection == "PhysicalKeyLevers")
