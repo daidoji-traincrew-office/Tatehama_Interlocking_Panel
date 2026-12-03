@@ -20,7 +20,23 @@ internal static class Program
         string path = Path.GetFullPath(args[0]);
         if (args.Contains("--show"))
         {
-            new Application().Run(new SvgTestWindow(path));
+            var window = new SvgTestWindow(path, debugMode: !args.Contains("--normal"));
+            if (args.Contains("--trace-input"))
+            {
+                // 実マウス試験用。入力は生成せず、画面が処理した後の状態だけを記録する。
+                object Field(string name) => typeof(SvgTestWindow).GetField(name,
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(window)!;
+                void Trace(object sender, System.Windows.Input.MouseButtonEventArgs e)
+                {
+                    if (Field("document") is not SvgPanelDocument loaded) return;
+                    Console.WriteLine($"{e.RoutedEvent.Name}: pressed={loaded.Layers.Count(l => loaded.GetState(l).ButtonPressed)}, "
+                        + $"localOnly={Field("localOnlyButtonPressed")}, releasePending={Field("pendingRelease") != null}, "
+                        + $"sendStarted={!ReferenceEquals(Field("pendingOperations"), Task.CompletedTask)}");
+                }
+                window.AddHandler(System.Windows.Input.Mouse.MouseDownEvent, new System.Windows.Input.MouseButtonEventHandler(Trace), true);
+                window.AddHandler(System.Windows.Input.Mouse.MouseUpEvent, new System.Windows.Input.MouseButtonEventHandler(Trace), true);
+            }
+            new Application().Run(window);
             return 0;
         }
         string output = Path.GetFullPath(args[1]);

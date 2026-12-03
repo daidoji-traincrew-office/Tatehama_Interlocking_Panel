@@ -56,6 +56,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private SvgPart pressedLayer;
         private PanelOperation pendingRelease;
         private bool localRouteButtonPressed;
+        private bool localOnlyButtonPressed;
         private CancellationTokenSource loadCancellation;
         private int loadVersion;
         private bool closed;
@@ -269,7 +270,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
             }
-            if (pressedLayer != null && !localRouteButtonPressed && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
+            // ローカルだけの押下は、受信の有無にかかわらずマウス解放まで維持する。
+            if (pressedLayer != null && localOnlyButtonPressed) document?.SetButtonPressed(pressedLayer, true);
+            if (pressedLayer != null && !localRouteButtonPressed && !localOnlyButtonPressed && pendingRelease == null && controller?.HasReceivedOperation(pressedLayer) == true)
             {
                 pressedLayer = null;
                 if (image.IsMouseCaptured) image.ReleaseMouseCapture();
@@ -312,14 +315,15 @@ namespace Tatehama_Interlocking_Panel.Svg
                 }
                 SendOperation(operation, localRouteButtonPressed ? layer : null);
             }
-            else if (debugMode)
+            else
             {
                 var operations = document.GetOperations(layer).ToList();
+                if (!debugMode && !operations.Any(part => SvgPanelDocument.IsButtonLabel(part.Label))) return;
                 var state = document.GetState(layer);
                 bool keySoundPlayed = false;
-                if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && operations.Any(part => part.Label == "KeyLever_Key"))
+                if (debugMode && Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) && operations.Any(part => part.Label == "KeyLever_Key"))
                     SetManualKeyVisible(layer, !state.KeyVisible);
-                else foreach (string label in new[] { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key" })
+                else if (debugMode) foreach (string label in new[] { "Lever_Handle", "KeyLever_Handle", "KeyLever_Key" })
                 {
                     if (!operations.Any(part => part.Label == label)) continue;
                     int angle = label == "Lever_Handle" ? state.LeverAngle : label == "KeyLever_Handle" ? state.KeyLeverAngle : state.KeyAngle;
@@ -333,11 +337,11 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (operations.Any(part => SvgPanelDocument.IsButtonLabel(part.Label)) && image.CaptureMouse())
                 {
                     pressedLayer = layer;
+                    localOnlyButtonPressed = true;
                     SetManualButton(layer, true);
                 }
                 UpdateState(layer);
             }
-            else return;
             e.Handled = true;
         }
 
@@ -357,6 +361,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             var operation = pendingRelease;
             bool local = localRouteButtonPressed;
             localRouteButtonPressed = false;
+            localOnlyButtonPressed = false;
             pressedLayer = null;
             pendingRelease = null;
             if (image.IsMouseCaptured) image.ReleaseMouseCapture();
