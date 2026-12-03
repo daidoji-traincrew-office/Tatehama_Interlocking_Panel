@@ -8,7 +8,12 @@ using System.Text.RegularExpressions;
 namespace Tatehama_Interlocking_Panel.Communication;
 
 /// <summary>仮のボタン式てこ。既存設備の受信値だけで灯と次の操作を決める。</summary>
-public sealed record LegacyRouteButtonState(bool SourceLit, bool DestinationLit, PanelOperation? Press, PanelOperation? Release, PanelOperation? Cancel = null);
+public sealed record LegacyRouteButtonState(bool SourceLit, bool DestinationLit, PanelOperation? Press, PanelOperation? Release, PanelOperation? Cancel = null)
+{
+    public string? DestinationName { get; init; }
+    public bool DestinationPressed { get; init; }
+    public IReadOnlyList<string> ActiveDestinations { get; init; } = Array.Empty<string>();
+}
 
 public static class LegacyRouteButton
 {
@@ -24,7 +29,7 @@ public static class LegacyRouteButton
     }
 
     /// <summary>単灯は発点か着点、分割灯は上が発点・下が着点。欠落や不明状態は操作可能にしない。</summary>
-    public static bool TryRead(ReceiveSnapshot snapshot, string name, bool split, out LegacyRouteButtonState? result)
+    public static bool TryRead(ReceiveSnapshot snapshot, string name, bool split, out LegacyRouteButtonState? result, IReadOnlyCollection<(string Name, bool Split)>? panelButtons = null)
     {
         result = null;
         var match = NamePattern.Match(name);
@@ -49,6 +54,25 @@ public static class LegacyRouteButton
             if (lever == null || direction is not (0 or 2) || secured is not (null or 0 or 1)) return false;
             routes.Add(new Route(lever, direction.Value, dest, secured));
         }
+        if (panelButtons != null)
+        {
+            var panelOrigins = new HashSet<(string Lever, int Direction)>();
+            var panelDestinations = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var button in panelButtons)
+            {
+                var buttonMatch = NamePattern.Match(button.Name);
+                if (!buttonMatch.Success) continue;
+                string buttonStation = buttonMatch.Groups["station"].Value;
+                string buttonRoute = buttonMatch.Groups["route"].Value;
+                string buttonDestination = buttonMatch.Groups["destination"].Value;
+                if (button.Split != (buttonRoute.Length > 0 && buttonDestination.Length > 0)) continue;
+                if (buttonRoute.Length > 0)
+                    panelOrigins.Add((buttonStation + "_" + buttonRoute[..^1], buttonRoute.EndsWith("L", StringComparison.Ordinal) ? 0 : 2));
+                if (buttonDestination.Length > 0) panelDestinations.Add(buttonStation + "_" + buttonDestination);
+            }
+            // 発点と着点がともに盤上の角ボタンに対応する進路だけを扱い、従来方式と跨いで組にしない。
+            routes.RemoveAll(r => !panelOrigins.Contains((r.Lever, r.Direction)) || r.Destination == null || !panelDestinations.Contains(r.Destination));
+        }
         var origins = routes.Where(r => (sourceName != null && r.Lever == sourceName && r.Direction == sourceDirection)
             || (destinationName != null && r.Destination == destinationName)).Select(r => (r.Lever, r.Direction)).ToHashSet();
         var relevant = routes.Where(r => origins.Contains((r.Lever, r.Direction))).ToArray();
@@ -56,15 +80,16 @@ public static class LegacyRouteButton
         var levers = ReadStates(data, "PhysicalLevers", "State", 2);
         var buttons = ReadStates(data, "PhysicalButtons", "IsRaised", 1);
         if (levers == null || buttons == null) return false;
-        if (sourceName != null && (!levers.ContainsKey(sourceName) || !routes.Any(r => r.Lever == sourceName && r.Direction == sourceDirection))) return false;
-        if (destinationName != null && (!buttons.ContainsKey(destinationName) || !routes.Any(r => r.Destination == destinationName))) return false;
+        if (sourceName != null && !levers.ContainsKey(sourceName)) return false;
+        if (destinationName != null && !buttons.ContainsKey(destinationName)) return false;
         // 着点候補の発点情報が欠けた場合、他の発点を推測して選ばない。
         if (relevant.Any(r => !levers.ContainsKey(r.Lever))) return false;
-        bool sourceLit = sourceName != null && levers[sourceName] == sourceDirection;
+        bool hasSourceRoute = sourceName != null && routes.Any(r => r.Lever == sourceName && r.Direction == sourceDirection);
+        bool sourceLit = hasSourceRoute && levers[sourceName!] == sourceDirection;
         bool destinationLit = destinationName != null && routes.Any(r => r.Destination == destinationName && r.Secured == 1);
         PanelOperation? press = null;
         PanelOperation? release = null;
-        if (!sourceLit)
+        if (!sourceLit && !destinationLit)
         {
             var candidates = destinationName == null ? Array.Empty<Route>() : routes
                 .Where(r => r.Destination == destinationName && levers.GetValueOrDefault(r.Lever, -1) == r.Direction
@@ -75,11 +100,18 @@ public static class LegacyRouteButton
                 press = PanelOperation.Button(destinationName!, true);
                 release = PanelOperation.Button(destinationName!, false);
             }
-            else if (candidates.Length == 0 && sourceName != null)
-                press = PanelOperation.Lever(sourceName, sourceDirection);
+            else if (candidates.Length == 0 && hasSourceRoute)
+                press = PanelOperation.Lever(sourceName!, sourceDirection);
             // 複数の未確定発点に対応するときは、勝手に一つを選ばない。
         }
-        result = new(sourceLit, destinationLit, press, release, sourceLit ? PanelOperation.Lever(sourceName!, 1) : null);
+        result = new(sourceLit, destinationLit, press, release, sourceLit ? PanelOperation.Lever(sourceName!, 1) : null)
+        {
+            DestinationName = destinationName,
+            DestinationPressed = destinationName != null && buttons[destinationName] == 1,
+            // この角ボタンが発点の間だけ、対応する従来着点ボタンの表示・音を角ボタンへ寄せる。
+            ActiveDestinations = sourceLit ? routes.Where(r => r.Lever == sourceName && r.Direction == sourceDirection)
+                .Select(r => r.Destination).OfType<string>().Distinct().ToArray() : Array.Empty<string>()
+        };
         return true;
     }
 

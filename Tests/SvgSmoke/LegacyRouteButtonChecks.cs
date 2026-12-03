@@ -10,7 +10,7 @@ internal static class LegacyRouteButtonChecks
     {
         XNamespace svg = "http://www.w3.org/2000/svg", ink = "http://www.inkscape.org/namespaces/inkscape";
         var xml = new XDocument(new XElement(svg + "svg", new XAttribute("width", 300), new XAttribute("height", 100)));
-        foreach (string name in new[] { "TH99_11R", "TH99_22L_1P", "TH99_33R_2P", "TH99_1P", "TH99_CANCEL", "TH98_44R", "TH98_CANCEL" })
+        foreach (string name in new[] { "TH99_11R", "TH99_22L_1P", "TH99_33R_2P", "TH99_1P", "TH99_3P", "TH99_CANCEL", "TH98_44R", "TH98_CANCEL" })
         {
             bool split = name.Split('_').Length == 3;
             var face = new XElement(svg + "g", new XAttribute(ink + "label", "SquareButton"));
@@ -19,6 +19,10 @@ internal static class LegacyRouteButtonChecks
                     new XAttribute("y", label == "ButtonLowerLamp" ? 9 : 0), new XAttribute("fill", "#C4BEB4")));
             xml.Root!.Add(new XElement(svg + "g", new XAttribute(ink + "groupmode", "layer"), new XAttribute(ink + "label", name), face));
         }
+        // 従来ボタンを角ボタンより先に置き、照合がレイヤー順に依存しないことも確認する。
+        foreach (string name in new[] { "TH99_1P", "TH99_3P" })
+            xml.Root!.AddFirst(new XElement(svg + "g", new XAttribute(ink + "groupmode", "layer"), new XAttribute(ink + "label", name),
+                new XElement(svg + "rect", new XAttribute(ink + "label", "Button"), new XAttribute("width", 10), new XAttribute("height", 10))));
         string sample = Path.Combine(output, "route-button-fixture.svg"); xml.Save(sample);
         var document = new SvgPanelLoader().Load(sample);
         var controller = new SvgPanelController(document);
@@ -37,19 +41,19 @@ internal static class LegacyRouteButtonChecks
         check(operation.Method == "SetDestinationButtonState" && operation.Name == "TH99_1P", "split chooses the paired destination");
         var release = controller.CreateOperation(dest, false, false, true);
         controller.SetLegacyButtonPressed(dest, true);
-        controller.Apply(State(a: 2, secured: true));
+        controller.Apply(State(a: 2, secured: true, raised: 1));
         check(document.GetState(dest).ButtonPressed && document.GetState(dest).ButtonLowerLamp, "snapshot cannot release a local press");
         check(controller.CreateOperation(other, false, false).Name == "TH99_33", "confirmed pair makes other candidate an origin");
         check(release.Name == "TH99_1P" && release.Payload.GetProperty("IsRaised").GetInt32() == 0, "release remains bound to the pressed destination");
         controller.SetLegacyButtonPressed(dest, false);
         check(!document.GetState(dest).ButtonPressed && document.GetState(dest).ButtonLowerLamp, "release leaves secured lamp lit");
         sounds.Clear(); controller.Apply(State(a: 2, secured: false));
-        check(sounds.Count == 4, "remote destination lamp change emits a pulse for each visible copy");
+        check(sounds.Count == 0, "route secured lamp change is silent for all copies");
         sounds.Clear(); controller.Apply(State(a: 2, secured: false));
         check(sounds.Count == 0, "unchanged state is silent");
         check(controller.CreateOperation(source, false, false) == null, "origin re-press does not cancel");
         var cancel = document.Layers.Single(l => l.Label == "TH99_CANCEL");
-        var destinationOnly = document.Layers.Single(l => l.Label == "TH99_1P");
+        var destinationOnly = document.Layers.Single(l => l.Label == "TH99_1P" && document.IsSquareButton(l));
         var otherStation = document.Layers.Single(l => l.Label == "TH98_44R");
         check(!controller.IsRouteCancellationAction(document.Layers.Single(l => l.Label == "TH98_CANCEL")), "lower-lamp-only shape is not a cancel button");
         check(controller.IsRouteCancellationAction(cancel), "cancel is a local action without a server button");
@@ -67,7 +71,7 @@ internal static class LegacyRouteButtonChecks
         check(!document.GetState(cancel).ButtonLamp && !controller.IsRouteCancellationAction(source), "cancellation is consumed once");
         check(document.GetState(source).ButtonLamp && document.GetState(dest).ButtonLowerLamp, "route lamps wait for server state");
         sounds.Clear(); controller.Apply(State());
-        check(sounds.Count == 4, "cancel echo suppresses origin duplicate sound while both destination copies remain audible");
+        check(sounds.Count == 0, "cancel echo and route secured changes are silent");
         controller.HandleRouteCancellation(cancel, true);
         check(controller.HandleRouteCancellation(source, true) == null && !document.GetState(cancel).ButtonLamp, "unopened origin consumes cancel without opening");
         check(controller.CreateOperation(source, false, false)?.Payload.GetProperty("State").GetInt32() == 2, "next ordinary origin press can open again");
@@ -92,6 +96,38 @@ internal static class LegacyRouteButtonChecks
         controller.Apply(new ReceiveState().Snapshot);
         check(!controller.HasReceivedOperation(source), "missing route data disables operations");
 
+        var round = document.Layers.Single(l => l.Label == "TH99_1P" && !document.IsSquareButton(l));
+        var unrelated = document.Layers.Single(l => l.Label == "TH99_3P" && !document.IsSquareButton(l));
+        controller.Apply(State()); sounds.Clear();
+        controller.Apply(State(a: 2));
+        check(sounds.SequenceEqual(new[] { "pressButton.wav", "releaseButton.wav" }), "remote lever movement sounds one square click");
+        sounds.Clear(); controller.Apply(State(a: 2, raised: 1));
+        check(!document.GetState(round).ButtonPressed, "remote destination handling does not move conventional button while square origin is lit");
+        check(sounds.Count == 4 && sounds.All(s => s == "pressButton.wav" || s == "releaseButton.wav"), "remote destination handling sounds square clicks only");
+        sounds.Clear(); controller.Apply(State(a: 2));
+        check(sounds.Count == 0 && !document.GetState(round).ButtonPressed, "destination release does not add another click or move conventional button");
+        controller.SetLegacyButtonPressed(dest, true); controller.SetLegacyButtonPressed(dest, false);
+        sounds.Clear(); controller.Apply(State(a: 2, raised: 1, secured: true));
+        check(sounds.Count == 0 && !document.GetState(round).ButtonPressed, "local destination echo does not duplicate square or conventional sounds");
+        check(controller.CreateOperation(dest, false, false) == null && !controller.HasReceivedOperation(dest), "lit destination cannot act as new origin");
+        sounds.Clear(); controller.Apply(State(a: 2, raised: 1, secured: false));
+        check(sounds.Count == 0, "route cancellation without physical operation is silent");
+        sounds.Clear(); controller.Apply(State(a: 2, unrelatedRaised: 1));
+        check(document.GetState(unrelated).ButtonPressed && sounds.Count == 1 && sounds[0].StartsWith("push_"), "unrelated conventional destination remains functional");
+        controller.Apply(State()); sounds.Clear(); controller.Apply(State(raised: 1));
+        check(document.GetState(round).ButtonPressed && sounds.Count == 1 && sounds[0].StartsWith("push_"), "conventional destination remains functional without a square origin");
+        controller.Apply(State(a: 2, secured: true)); sounds.Clear();
+        controller.Apply(State(a: 2, secured: false));
+        check(sounds.Count == 0, "secured state alone never produces a click");
+
+        controller.Apply(State()); sounds.Clear();
+        controller.Apply(State(conventionalSecured: true, raised: 1));
+        check(!document.GetState(dest).ButtonLowerLamp && !document.GetState(destinationOnly).ButtonLamp,
+            "conventional route with shared destination cannot light square destination lamps");
+        check(controller.CreateOperation(dest, false, false)?.Name == "TH99_22", "conventional origin cannot pair with square destination");
+        check(document.GetState(round).ButtonPressed && sounds.Count == 1 && sounds[0].StartsWith("push_"),
+            "conventional route uses conventional destination display and sound only");
+
         // 実素材は読み取りのみ。名前付きの分割ボタンを合成受信値で検証する。
         var actual = new SvgPanelLoader().Load(actualPath);
         var bindings = actual.Layers.Where(l => l.Label?.StartsWith("TH") == true && actual.IsSquareButton(l))
@@ -105,6 +141,21 @@ internal static class LegacyRouteButtonChecks
                 LeverName = x.Pieces[0] + "_" + x.Pieces[1][..^1], LeverState = x.Pieces[1].EndsWith("L") ? 0 : 2,
                 DestinationButtonName = x.Pieces[0] + "_" + x.Pieces[2], IsRouteSecured = 0 })
         }));
+        var sharedDestination = bindings.First(x => x.Pieces[2] == "D5P");
+        var conventional = new ReceiveState(); conventional.AcceptData(actualStore.Snapshot.Data);
+        conventional.AcceptData(JsonSerializer.SerializeToElement(new {
+            PhysicalLevers = actualStore.Snapshot.Data.GetProperty("PhysicalLevers").EnumerateArray().Select(x => (object)x.Clone())
+                .Append(new { Name = sharedDestination.Pieces[0] + "_1", State = 2 }),
+            Routes = actualStore.Snapshot.Data.GetProperty("Routes").EnumerateArray().Select(x => (object)x.Clone())
+                .Append(new { RouteName = "1RD5", LeverName = sharedDestination.Pieces[0] + "_1", LeverState = 2,
+                    DestinationButtonName = sharedDestination.Pieces[0] + "_D5P", IsRouteSecured = 1 })
+        }));
+        var comparisonController = new SvgPanelController(actual);
+        comparisonController.Apply(conventional.Snapshot, false);
+        check(!actual.GetState(sharedDestination.Layer).ButtonLowerLamp,
+            "actual panel: conventional 1RD5 route cannot light square D5 destination");
+        check(comparisonController.CreateOperation(sharedDestination.Layer, false, false)?.Collection == "PhysicalLevers",
+            "actual panel: conventional origin cannot pair with square D5 destination");
         var actualController = new SvgPanelController(actual); actualController.Apply(actualStore.Snapshot, false);
         foreach (var binding in bindings)
         {
@@ -142,13 +193,14 @@ internal static class LegacyRouteButtonChecks
         }
     }
 
-    private static ReceiveSnapshot State(int a = 1, bool secured = false, int b = 1)
+    private static ReceiveSnapshot State(int a = 1, bool secured = false, int b = 1, int raised = 0, int unrelatedRaised = 0, bool conventionalSecured = false)
     {
         var store = new ReceiveState();
         store.AcceptData(JsonSerializer.SerializeToElement(new {
-            PhysicalLevers = new[] { new { Name = "TH99_11", State = a }, new { Name = "TH99_22", State = b }, new { Name = "TH99_33", State = 1 } },
-            PhysicalButtons = new[] { "1P", "2P", "3P" }.Select(n => new { Name = "TH99_" + n, IsRaised = 0 }),
+            PhysicalLevers = new[] { new { Name = "TH99_11", State = a }, new { Name = "TH99_22", State = b }, new { Name = "TH99_33", State = 1 }, new { Name = "TH99_1", State = conventionalSecured ? 2 : 1 } },
+            PhysicalButtons = new[] { "1P", "2P", "3P" }.Select(n => new { Name = "TH99_" + n, IsRaised = n == "1P" ? raised : n == "3P" ? unrelatedRaised : 0 }),
             Routes = new[] {
+                new { LeverName = "TH99_1", LeverState = 2, DestinationButtonName = "TH99_1P", IsRouteSecured = conventionalSecured ? 1 : 0 },
                 new { LeverName = "TH99_11", LeverState = 2, DestinationButtonName = "TH99_1P", IsRouteSecured = secured ? 1 : 0 },
                 new { LeverName = "TH99_11", LeverState = 2, DestinationButtonName = "TH99_2P", IsRouteSecured = 0 },
                 new { LeverName = "TH99_22", LeverState = 0, DestinationButtonName = "TH99_3P", IsRouteSecured = 0 },

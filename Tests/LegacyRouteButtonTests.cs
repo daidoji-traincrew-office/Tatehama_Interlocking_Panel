@@ -73,6 +73,27 @@ public class LegacyRouteButtonTests
     }
 
     [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void LitDestinationCannotBecomeOriginEvenAfterSourceReturns(int origin)
+    {
+        Assert.True(LegacyRouteButton.TryRead(Snapshot(a: origin, secured: true), "TH99_22L_1P", true, out var state));
+        Assert.True(state!.DestinationLit);
+        Assert.False(state.SourceLit);
+        Assert.Null(state.Press);
+        Assert.Null(state.Release);
+    }
+
+    [Fact]
+    public void ActiveSourceListsOnlyItsOwnDestinations()
+    {
+        Assert.True(LegacyRouteButton.TryRead(Snapshot(a: 2, secured: true), "TH99_11R", false, out var state));
+        Assert.Equal(new[] { "TH99_1P", "TH99_2P" }, state!.ActiveDestinations);
+        Assert.True(LegacyRouteButton.TryRead(Snapshot(), "TH99_11R", false, out state));
+        Assert.Empty(state!.ActiveDestinations);
+    }
+
+    [Theory]
     [InlineData(false, false)] [InlineData(false, true)]
     [InlineData(true, false)] [InlineData(true, true)]
     public void SplitLampsAreIndependent(bool source, bool destination)
@@ -91,6 +112,18 @@ public class LegacyRouteButtonTests
         Assert.True(LegacyRouteButton.TryRead(Snapshot(a: 2, secondOrigin: true), "TH99_22L_1P", true, out var ambiguous));
         Assert.Null(ambiguous!.Press);
         Assert.Null(ambiguous.Release);
+    }
+
+    [Fact]
+    public void RouteScopeRequiresSquareButtonsAtBothEnds()
+    {
+        var panel = new[] { ("TH99_22L_1P", true), ("TH99_3P", false) };
+        Assert.True(LegacyRouteButton.TryRead(Snapshot(a: 2, secured: true), "TH99_22L_1P", true, out var state, panel));
+        Assert.False(state!.DestinationLit);
+        Assert.Equal("TH99_22", state.Press!.Name);
+        Assert.True(LegacyRouteButton.TryRead(Snapshot(a: 2), "TH99_11R", false, out state,
+            new[] { ("TH99_11R", false), ("TH99_22L_1P", true) }));
+        Assert.Equal(new[] { "TH99_1P" }, state!.ActiveDestinations);
     }
 
     [Fact]
