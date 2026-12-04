@@ -16,8 +16,11 @@ public interface IPointTrialSource
 public sealed record TrialRow(int SourceRow, string Station, string Number, IReadOnlyList<TrialRoute> Routes,
     IReadOnlyList<string> ControlledPoints)
 {
+    public string DisplayStation { get; init; } = "";
     public string? PreflightError { get; init; }
+    public IReadOnlyList<TrialSkip> Skipped { get; init; } = Array.Empty<TrialSkip>();
 }
+public sealed record TrialSkip(string Route, int Position, string Reason, string Outcome = "未実行");
 public sealed record TrialField(string Collection, string Name, string Property);
 public sealed record TrialTransition(TrialField Field, string Before, string After)
 {
@@ -26,11 +29,15 @@ public sealed record TrialTransition(TrialField Field, string Before, string Aft
         ? Field.Collection == "Signals" && Field.Property == "Phase" && value is "2" or "3" or "4" or "5"
         : value == After;
 }
-public sealed record TrialVisual(string Layer, string Part);
+public sealed record TrialVisual(string Layer, string Part, string View = "");
 public sealed record TrialRoute(string Name, string Lever, int Direction, string? Destination,
     string OriginLayer, string? CancelLayer, IReadOnlyList<TrialTransition> Evidence,
     IReadOnlyList<TrialVisual> Lights, IReadOnlyList<TrialVisual> Tracks, string MappingEvidence)
 {
+    public string OperationRoute { get; init; } = Name;
+    public string OriginView { get; init; } = "";
+    public string DestinationView { get; init; } = "";
+    public IReadOnlyList<TrialTransition> Corroboration { get; init; } = Array.Empty<TrialTransition>();
     public IReadOnlyDictionary<TrialField, string> RestoreStates { get; init; } = new Dictionary<TrialField, string>();
     public IReadOnlyList<TrialVisual> RequiredLights { get; init; } = Array.Empty<TrialVisual>();
     public int SourcePosition { get; init; } = -1;
@@ -44,7 +51,11 @@ public sealed record TrialFrame(long Epoch, long Sequence, bool Connected, bool 
     public string? Get(string collection, string name, string property) => Get(new(collection, name, property));
 }
 public sealed record TrialResult(int SourceRow, string Number, int Position, string Route,
-    string Outcome, string Reason, bool? LightChanged = null, bool? TrackChanged = null, bool? VisualOk = null);
+    string Outcome, string Reason, bool? LightChanged = null, bool? TrackChanged = null, bool? VisualOk = null)
+{
+    public string Station { get; init; } = "";
+    public string DisplayStation { get; init; } = "";
+}
 public sealed record TrialVisualDecision(bool Ok, string Reason);
 
 /// <summary>通常盤の接続・操作・表示を試験実行器へ渡す境界。</summary>
@@ -55,6 +66,7 @@ public interface ITrialPanel
     TrialFrame Current { get; }
     event Action<TrialFrame>? Received;
     string? Validate(TrialRoute route);
+    bool HasCurrentVisuals(IEnumerable<TrialVisual> parts) => true;
     Task<bool> OperateAsync(TrialRoute route, bool restore, CancellationToken cancellationToken);
     Task<bool> ButtonAsync(string name, bool pressed, CancellationToken cancellationToken);
     // Captures actual rendered parts, not XML or mutable SvgLayerState references.

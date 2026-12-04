@@ -90,7 +90,8 @@ public class PointTrialTests
         var p = new FakePanel(A, B);
         p.OnSet = r => { if (r.Name == B.Name) p.Set(A.Evidence[0].Field, "false"); };
         var result = await Run(p, new FakeClock(), Row(1, A, B));
-        Assert.All(result, r => Assert.Contains("15秒タイムアウト", r.Reason));
+        Assert.Contains("15秒タイムアウト", result.Single(r => r.Route == A.Name).Reason);
+        Assert.Equal("OK", result.Single(r => r.Route == B.Name).Outcome);
     }
     [Theory]
     [InlineData(true, false)]
@@ -122,12 +123,12 @@ public class PointTrialTests
         Assert.Single(p.Calls, c => c.StartsWith("set:"));
     }
     [Fact]
-    public async Task PartialFailureRestoresAttemptedOperationsAndSkipsRemaining()
+    public async Task PartialFailureRestoresBeforeContinuingIndependentRemainingRoute()
     {
         var p = new FakePanel(A, B, C) { FailRoute = B.Name };
         var result = await Run(p, new FakeClock(), Row(1, A, B, C));
-        Assert.Equal("NG", result[0].Outcome); Assert.Equal("NG", result[1].Outcome); Assert.Equal("未実行", result[2].Outcome);
-        Assert.DoesNotContain("set:" + C.Name, p.Calls);
+        Assert.Equal("NG", result[0].Outcome); Assert.Equal("NG", result[1].Outcome); Assert.Equal("OK", result[2].Outcome);
+        Assert.True(p.Calls.IndexOf("restore:" + B.Name) < p.Calls.IndexOf("set:" + C.Name));
         Assert.Contains("restore:" + A.Name, p.Calls); Assert.Contains("restore:" + B.Name, p.Calls);
     }
     [Theory]
@@ -343,7 +344,8 @@ public class PointTrialTests
     {
         var panel = new FakePanel(A, B) { UnchangedRoute = B.Name };
         var results = await Run(panel, new FakeClock(), Row(1, A, B));
-        Assert.All(results, r => Assert.Contains("SVG差分異常", r.Reason));
+        Assert.Equal("OK", results.Single(r => r.Route == A.Name).Outcome);
+        Assert.Contains("SVG差分異常", results.Single(r => r.Route == B.Name).Reason);
     }
     [Fact]
     public async Task SharedLockAloneCannotProveSecondSignalRoute()
@@ -353,7 +355,8 @@ public class PointTrialTests
         var panel = new FakePanel(signalA, signalB) { ChangeOnPress = false };
         panel.OnSet = _ => { panel.Set(new("TrackCircuits", "SHARED", "Lock"), "true"); panel.Set(signalA.Evidence[0].Field, "3"); };
         var results = await Run(panel, new FakeClock(), Row(1, signalA, signalB));
-        Assert.All(results, r => Assert.Contains("15秒タイムアウト", r.Reason));
+        Assert.Equal("OK", results.Single(r => r.Route == A.Name).Outcome);
+        Assert.Contains("15秒タイムアウト", results.Single(r => r.Route == B.Name).Reason);
     }
     [Theory]
     [InlineData(false)]
@@ -384,6 +387,74 @@ public class PointTrialTests
         Assert.DoesNotContain("set:"+B.Name,panel.Calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CentralGroupSendsOneOperationAndJudgesEachTarget(bool secondClears)
+    {
+        var child = B with { OperationRoute = A.Name, Lever = A.Lever, Direction = A.Direction,
+            Destination = A.Destination, OriginLayer = A.OriginLayer, CancelLayer = A.CancelLayer };
+        var p = new FakePanel(A, child) { ChangeOnPress = false };
+        p.OnSet = _ => { p.Change(A); if (secondClears) p.Change(child); };
+        var result = await Run(p, new FakeClock(), Row(1, A, child));
+        Assert.Equal("OK", result.Single(r => r.Route == A.Name).Outcome);
+        Assert.Equal(secondClears ? "OK" : "NG", result.Single(r => r.Route == child.Name).Outcome);
+        Assert.Single(p.Calls, c => c.StartsWith("set:"));
+        Assert.Single(p.Calls, c => c.StartsWith("press:"));
+        Assert.Single(p.Calls, c => c.StartsWith("restore:"));
+        Assert.DoesNotContain("set:" + child.Name, p.Calls);
+    }
+    [Fact]
+    public async Task SkippedSiblingIsRecordedAndIndependentRouteStillRuns()
+    {
+        var p = new FakePanel(A);
+        var result = await Run(p, new FakeClock(), Row(1, A) with { Skipped = new[] { new TrialSkip(B.Name, 2, "正式受信と表示の対応なし") } });
+        Assert.Equal("OK", result.Single(r => r.Route == A.Name).Outcome);
+        Assert.Equal("未実行", result.Single(r => r.Route == B.Name).Outcome);
+        Assert.Equal(2, result.Single(r => r.Route == B.Name).Position);
+        Assert.Single(p.Calls, c => c.StartsWith("set:"));
+    }
+    [Fact]
+    public async Task ClosedDisplayDuringJudgmentCannotPassAndStillRestores()
+    {
+        var p = new FakePanel(A);
+        var result = await new TrialRunner(p, new FakeClock()).RunAsync(new Source(Row(1, A)), "TH999", (_, _) =>
+        { p.VisualsOpen = false; return Task.FromResult(new TrialVisualDecision(true, "")); }, CancellationToken.None);
+        Assert.Equal("NG", result.Single().Outcome);
+        Assert.Contains("restore:" + A.Name, p.Calls);
+    }
+    [Fact]
+    public async Task SharedSignalNeedsIndependentCentralCorroboration()
+    {
+        var proof = new TrialTransition(new("Signals", "TH999_CHILD", "Phase"), "1", TrialTransition.Proceed);
+        var route = A with { Corroboration = new[] { proof } };
+        var p = new FakePanel(route);
+        var result = await Run(p, new FakeClock(), Row(1, route));
+        Assert.Contains("15秒タイムアウト", result.Single().Reason);
+    }
+
+    [Fact]
+    public async Task PointReachingTargetAtDeadlineCannotUseEarlierSignalEvidence()
+    {
+        var point=new TrialField("Points","TH999_W21","State");
+        var route=A with {RequiredStates=new Dictionary<TrialField,string>{[point]="1"}};
+        var p=new FakePanel(route);p.Set(point,"0");
+        var clock=new FakeClock();clock.OnDelay=()=>{if(clock.Now.TotalSeconds>=15)p.Set(point,"1");};
+        var results=await Run(p,clock,Row(1,route));
+        Assert.Contains("15秒タイムアウト",results.Single().Reason);
+    }
+
+    [Fact]
+    public async Task InitiallySecuredSiblingIsSkippedWithoutBlockingIndependentOperation()
+    {
+        var panel = new FakePanel(A, B);
+        panel.Set(new("Routes", A.Name, "IsRouteSecured"), "1");
+        var result = await Run(panel, new FakeClock(), Row(1, A, B));
+        Assert.Equal("未実行", result.Single(r => r.Route == A.Name).Outcome);
+        Assert.Equal("OK", result.Single(r => r.Route == B.Name).Outcome);
+        Assert.DoesNotContain("set:" + A.Name, panel.Calls);
+    }
+
     private static Task<IReadOnlyList<TrialResult>> Run(FakePanel panel, FakeClock clock, params TrialRow[] rows)
         => new TrialRunner(panel, clock).RunAsync(new Source(rows), "TH999", Ok, CancellationToken.None);
     private sealed class Source(params TrialRow[] rows) : IPointTrialSource
@@ -403,6 +474,8 @@ public class PointTrialTests
         private readonly TrialRoute[] routes;
         public List<string> Calls { get; } = new();
         public bool CanOperate { get; set; } = true;
+        public bool VisualsOpen = true;
+        public bool HasCurrentVisuals(IEnumerable<TrialVisual> parts) => VisualsOpen;
         public bool ChangeOnPress = true, AutoDrop, DelayPressNotification, FailRecovery, MissingVisual, KeepPointOnRestore, RenderIntermediate, RenderLights = true, RenderTracks = true;
         public string? FailRoute, UnchangedRoute;
         public Action<TrialRoute>? OnSet;
@@ -420,7 +493,7 @@ public class PointTrialTests
                 data[new("Routes", r.Name, "DestinationButtonName")] = r.Destination ?? ""; data[new("Routes", r.Name, "IsRouteSecured")] = "0";
                 data[new("PhysicalLevers", r.Lever, "State")] = "1";
                 if (r.Destination != null) data[new("PhysicalButtons", r.Destination, "IsRaised")] = "0";
-                foreach (var e in r.Evidence) data[e.Field] = e.Before;
+                foreach (var e in r.Evidence.Concat(r.Corroboration)) data[e.Field] = e.Before;
             }
             Frame = new(1, 1, true, true, true, new Dictionary<TrialField, string>(data));
         }
@@ -436,7 +509,7 @@ public class PointTrialTests
             Calls.Add((restore ? "restore:" : "set:") + r.Name);
             if (restore && FailRecovery) return Task.FromResult(false);
             data[new("PhysicalLevers", r.Lever, "State")] = restore ? "1" : r.Direction.ToString();
-            if (restore) { data[new("Routes", r.Name, "IsRouteSecured")] = "0"; foreach (var e in r.Evidence) if (!KeepPointOnRestore || e.Field.Collection != "Points") data[e.Field] = e.Before; }
+            if (restore) { data[new("Routes", r.Name, "IsRouteSecured")] = "0"; foreach (var e in routes.Where(x => x.OperationRoute == r.OperationRoute).SelectMany(x => x.Evidence.Concat(x.Corroboration))) if (!KeepPointOnRestore || e.Field.Collection != "Points") data[e.Field] = e.Before; }
             Publish(); if (!restore) OnSet?.Invoke(r);
             return Task.FromResult(restore || r.Name != FailRoute);
         }
@@ -444,7 +517,7 @@ public class PointTrialTests
         {
             token.ThrowIfCancellationRequested(); Calls.Add((pressed ? "press:" : "release:") + name);
             data[new("PhysicalButtons", name, "IsRaised")] = pressed && !AutoDrop ? "1" : "0";
-            var route = routes.Single(r => r.Destination == name);
+            var route = routes.First(r => r.Destination == name);
             if (pressed) { data[new("Routes", route.Name, "IsRouteSecured")] = "1"; if (ChangeOnPress) foreach (var e in route.Evidence) data[e.Field] = e.After == TrialTransition.Proceed ? "3" : e.After; }
             if (!pressed || !DelayPressNotification) Publish(); return Task.FromResult(true);
         }

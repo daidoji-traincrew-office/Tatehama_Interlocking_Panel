@@ -117,10 +117,12 @@ public sealed class PointTrialWindow : Window
             var resolved = resolver.Resolve(table, selected);
             errors.Text = string.Join(Environment.NewLine, resolved.Errors);
             source = resolved.Source;
-            start.IsEnabled = source != null && !IsRunning;
+            start.IsEnabled = source != null && source.Rows.Any(r => r.Routes.Count > 0 || r.Skipped.Count == 0) && !IsRunning;
             progress.Text = $"TSV {table.Rows.Count}行 / {table.Rows.Select(r => r.Station).Distinct().Count()}駅。選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
-                (source == null ? "設備対応を確定できないため開始できません。" : $"実行可能 {source.Rows.Count(r => r.PreflightError == null)}行／未実行として記録 {source.Rows.Count(r => r.PreflightError != null)}行。開始ボタンで操作を送信します。");
-            return source != null;
+                (source == null ? "設備対応を確定できないため開始できません。" : $"実行対象 {source.Rows.Sum(r => r.Routes.Count)}進路／スキップ {source.Rows.Sum(r => r.Skipped.Count)}進路。開始ボタンで操作を送信します。");
+            if (source != null) PresentResults(source.Rows.SelectMany(row => row.Skipped.Select(s => new TrialResult(row.SourceRow, row.Number, s.Position, s.Route, s.Outcome, s.Reason)
+                { Station = row.Station, DisplayStation = row.DisplayStation })).ToArray());
+            return start.IsEnabled;
         }
         start.Click += async (_, _) =>
         {
@@ -156,14 +158,17 @@ public sealed class PointTrialWindow : Window
             var runner = new TrialRunner(panel);
             runner.Progress += text => progress.Text = text;
             var output = await runner.RunAsync(input, selectedStation, Judge, token);
-            results.ItemsSource = output.Select(r => new { 元行 = r.SourceRow, No = r.Number, 進路欄 = r.Position < 0 ? "" : (r.Position + 1).ToString(), 進路 = r.Route, 結果 = r.Outcome,
-                理由 = r.Reason, 表示灯差分 = r.LightChanged, 軌道差分 = r.TrackChanged, 目視OK = r.VisualOk }).ToArray();
+            PresentResults(output);
             progress.Text = "終了。結果は進路名順です。復旧未確認・未実行の理由も確認してください。";
         }
         catch (OperationCanceledException) { progress.Text = "中止しました。"; }
         catch (InvalidOperationException e) { progress.Text = e.Message; }
         catch (Exception) { progress.Text = "試験処理エラー。操作結果と復旧状態を確認してください。"; }
     }
+    private void PresentResults(System.Collections.Generic.IEnumerable<TrialResult> output)
+        => results.ItemsSource = output.OrderBy(r => r.Route, StringComparer.Ordinal).ThenBy(r => r.SourceRow).ThenBy(r => r.Position).Select(r => new { 論理駅 = r.Station, 表示元 = r.DisplayStation, 元行 = r.SourceRow, No = r.Number,
+            進路欄 = r.Position < 0 ? "" : (r.Position + 1).ToString(), 進路 = r.Route, 結果 = r.Outcome,
+            理由 = r.Reason, 表示灯差分 = r.LightChanged, 軌道差分 = r.TrackChanged, 目視OK = r.VisualOk }).ToArray();
     private async Task<TrialVisualDecision> Judge(TrialRow row, CancellationToken token)
     {
         judgment = new(TaskCreationOptions.RunContinuationsAsynchronously);
