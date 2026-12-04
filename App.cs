@@ -12,6 +12,11 @@ namespace Tatehama_Interlocking_Panel
         [STAThread]
         public static void Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--point-trial-demo")
+            {
+                new App().Run(SvgTestWindow.CreatePointTrialDemo(Path.Combine(AppContext.BaseDirectory, "Samples", "PointTrial.svg")));
+                return;
+            }
             string path = args.Length > 0 ? Path.GetFullPath(args[0]) : Path.Combine(AppContext.BaseDirectory, "新連動盤");
             string directory = File.Exists(path) ? Path.GetDirectoryName(path) : path;
             var application = new App();

@@ -195,3 +195,8 @@ dotnet test Tests/Communication.Tests.csproj
 ```powershell
 dotnet run --project Tests/SvgSmoke/SvgSmoke.csproj -- <操作盤.svg> <試験出力フォルダー> --legacy-routes
 ```
+
+
+## ポイント試験（隔離模擬版）
+
+通常盤の中ボタン3秒静止で試験窓を開けます。通常接続では試験操作を送信しません。合成模擬盤の起動方法、入力境界、制限、検証手順は[ポイント試験の説明](Docs/PointTrials.md)を参照してください。

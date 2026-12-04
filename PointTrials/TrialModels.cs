@@ -1,0 +1,75 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Tatehama_Interlocking_Panel.Communication;
+
+namespace Tatehama_Interlocking_Panel.PointTrials;
+
+// The source boundary deliberately has no Sheets URL, credentials or network implementation.
+public interface IPointTrialSource
+{
+    Task<IReadOnlyList<TrialRow>> ReadAsync(CancellationToken cancellationToken);
+}
+public sealed record TrialRow(int SourceRow, string Station, string Number, IReadOnlyList<TrialRoute> Routes,
+    IReadOnlyList<string> ControlledPoints);
+public sealed record TrialField(string Collection, string Name, string Property);
+public sealed record TrialTransition(TrialField Field, string Before, string After);
+public sealed record TrialVisual(string Layer, string Part);
+public sealed record TrialRoute(string Name, string Lever, int Direction, string? Destination,
+    string OriginLayer, string? CancelLayer, IReadOnlyList<TrialTransition> Evidence,
+    IReadOnlyList<TrialVisual> Lights, IReadOnlyList<TrialVisual> Tracks, string MappingEvidence);
+public sealed record TrialFrame(long Epoch, long Sequence, bool Connected, bool Fresh, bool CableClear,
+    IReadOnlyDictionary<TrialField, string> Values)
+{
+    public string? Get(TrialField key) => Values.TryGetValue(key, out var value) ? value : null;
+    public string? Get(string collection, string name, string property) => Get(new(collection, name, property));
+}
+public sealed record TrialResult(int SourceRow, string Number, int Position, string Route,
+    string Outcome, string Reason, bool? LightChanged = null, bool? TrackChanged = null, bool? VisualOk = null);
+public sealed record TrialVisualDecision(bool Ok, string Reason);
+
+/// <summary>Only an in-process simulation implements this boundary in the app. No ReceiveClient sender.</summary>
+public interface ITrialPanel
+{
+    bool IsIsolatedSimulation { get; }
+    TrialFrame Current { get; }
+    event Action<TrialFrame>? Received;
+    string? Validate(TrialRoute route);
+    Task<bool> OperateAsync(TrialRoute route, bool restore, CancellationToken cancellationToken);
+    Task<bool> ButtonAsync(string name, bool pressed, CancellationToken cancellationToken);
+    // Captures actual rendered parts, not XML or mutable SvgLayerState references.
+    Task<IReadOnlyDictionary<TrialVisual, string>> CaptureAsync(IEnumerable<TrialVisual> parts, CancellationToken cancellationToken);
+}
+public interface ITrialClock
+{
+    TimeSpan Now { get; }
+    Task DelayAsync(CancellationToken cancellationToken);
+}
+public sealed class TrialClock : ITrialClock
+{
+    private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+    public TimeSpan Now => clock.Elapsed;
+    public Task DelayAsync(CancellationToken cancellationToken) => Task.Delay(50, cancellationToken);
+}
+
+/// <summary>Pure input logic shared by the actual middle-button handlers and tests.</summary>
+public sealed class StationaryMiddleHold
+{
+    private bool held, fired;
+    private double x, y;
+    private TimeSpan since;
+    public void Begin(double px, double py, TimeSpan now) { held = true; fired = false; x = px; y = py; since = now; }
+    public void Move(double px, double py, TimeSpan now)
+    {
+        if (held && (px != x || py != y)) { x = px; y = py; since = now; }
+    }
+    public bool Poll(TimeSpan now)
+    {
+        if (!held || fired || now - since < TimeSpan.FromSeconds(3)) return false;
+        fired = true; return true;
+    }
+    public void End() { held = false; }
+}

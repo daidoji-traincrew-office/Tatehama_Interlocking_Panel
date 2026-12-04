@@ -10,7 +10,8 @@
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="8.0.34" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="8.0.34" />
     <PackageReference Include="OpenIddict.Abstractions" Version="7.9.0" />
-    <Compile Remove="SvgSmoke/**/*.cs;NumberWindowPatterns/**/*.cs;Audio/**/*.cs" />
+    <Compile Remove="SvgSmoke/**/*.cs;NumberWindowPatterns/**/*.cs;Audio/**/*.cs;PointTrialSmoke/**/*.cs" />
+    <Compile Include="../PointTrials/*.cs" Link="PointTrials/%(Filename)%(Extension)" />
     <Compile Include="../Communication/ReceiveClient.cs" Link="ReceiveClient.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.8.0" />
     <PackageReference Include="xunit.v3" Version="2.0.2" />

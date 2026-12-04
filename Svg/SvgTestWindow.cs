@@ -16,7 +16,7 @@ using Tatehama_Interlocking_Panel.Communication;
 namespace Tatehama_Interlocking_Panel.Svg
 {
     /// <summary>SVGの手動検証とサーバー状態の表示・操作を行う画面。</summary>
-    public sealed class SvgTestWindow : Window
+    public sealed partial class SvgTestWindow : Window
     {
         private readonly SvgDrawingView image = new SvgDrawingView { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private readonly ComboBox layers = new ComboBox { Margin = new Thickness(4) };
@@ -117,6 +117,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             connectionTimer.Tick += (_, _) =>
             {
                 UpdateConnectionLight();
+                PollTrialHold();
                 if (!closing && !closed && IsServerMode) controller?.FlushPendingOperationSounds();
             };
             connectionTimer.Start();
@@ -206,6 +207,9 @@ namespace Tatehama_Interlocking_Panel.Svg
                 e.Cancel = true;
                 if (closing) return;
                 closing = true;
+                trialHold.End();
+                if (trialWindow != null) await trialWindow.StopAsync();
+                trialWindow?.Close();
                 connectionTimer.Stop();
                 loadVersion++;
                 loadCancellation?.Cancel();
@@ -259,8 +263,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateConnectionLight()
         {
             if (closing || closed || !IsServerMode || controller == null) return;
-            if (!client.IsConnected) controller.ResetOriginPresentation();
-            bool healthy = client.IsConnected && client.State.HasRecentScheduledData;
+            if (!client.IsConnected && trialSimulation == null) controller.ResetOriginPresentation();
+            bool healthy = trialSimulation != null || (client.IsConnected && client.State.HasRecentScheduledData);
             if (displayedConnectionHealthy == healthy) return;
             controller.UpdateConnection(healthy);
             displayedConnectionHealthy = healthy;
@@ -291,7 +295,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void OperatePanel(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left && e.ChangedButton != MouseButton.Right) return;
-            if (closing || pressedLayer != null || document == null) return;
+            if (closing || pressedLayer != null || document == null || trialSimulation != null || TrialRunning) return;
             var layer = image.HitTestLayer(e.GetPosition(image));
             if (layer == null) return;
             layers.SelectedItem = layer;
@@ -364,6 +368,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>現在のSVGに対応するデバッグ画面を一つだけ開く。</summary>
         private void OpenDebugWindow()
         {
+            if (TrialRunning || trialSimulation != null) return;
             if (debugWindow != null) { debugWindow.Activate(); return; }
             debugWindow = new SvgTestWindow(currentPath, client) { Owner = this };
             debugWindow.Closed += (_, _) => debugWindow = null;
@@ -479,7 +484,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>中ボタンを押した位置とスクロール位置を保持してパンを開始する。</summary>
         private void StartPan(object sender, MouseButtonEventArgs e)
         {
-            if (IsFit || e.ChangedButton != MouseButton.Middle || !viewport.CaptureMouse()) return;
+            if (closing || e.ChangedButton != MouseButton.Middle) return;
+            var point = e.GetPosition(viewport);
+            if (!debugMode) trialHold.Begin(point.X, point.Y, trialTime.Elapsed);
+            if (IsFit) { if (!debugMode) { viewport.CaptureMouse(); e.Handled = true; } return; }
+            if (!viewport.CaptureMouse()) { trialHold.End(); return; }
             panStart = e.GetPosition(viewport);
             panOffset = new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
             isPanning = true;
@@ -490,6 +499,9 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>中ボタンドラッグの移動量に合わせて表示範囲を移動する。</summary>
         private void MovePan(object sender, MouseEventArgs e)
         {
+            var point = e.GetPosition(viewport);
+            if (e.MiddleButton == MouseButtonState.Pressed) trialHold.Move(point.X, point.Y, trialTime.Elapsed);
+            else trialHold.End();
             if (!isPanning) return;
             if (e.MiddleButton != MouseButtonState.Pressed)
             {
@@ -505,7 +517,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>中ボタンを離したらパンを終了する。</summary>
         private void FinishPan(object sender, MouseButtonEventArgs e)
         {
-            if (e.ChangedButton != MouseButton.Middle || !isPanning) return;
+            if (e.ChangedButton != MouseButton.Middle || (debugMode && !isPanning)) return;
             EndPan();
             e.Handled = true;
         }
@@ -513,6 +525,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>パン状態とマウスキャプチャを解除する。</summary>
         private void EndPan()
         {
+            trialHold.End();
             isPanning = false;
             viewport.Cursor = null;
             if (viewport.IsMouseCaptured) viewport.ReleaseMouseCapture();
@@ -649,7 +662,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>SVGを別スレッドで読み込み、最新の要求だけをUIへ反映する。</summary>
         private async void LoadFile(string path)
         {
-            if (closing || closed) return;
+            if (closing || closed || TrialRunning) return;
+            trialWindow?.Close();
             loadCancellation?.Cancel();
             using var cancellation = new CancellationTokenSource();
             loadCancellation = cancellation;
@@ -682,7 +696,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 layers.ItemsSource = document.Layers;
                 layers.SelectedIndex = document.Layers.Count > 1 ? 1 : 0;
                 messages.Text = string.Join(Environment.NewLine, document.Messages.Concat(controller.Messages));
-                if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
+                if (IsServerMode) ApplySnapshot(trialSimulation?.Snapshot ?? client.State.Snapshot, false);
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
                 Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(path));
