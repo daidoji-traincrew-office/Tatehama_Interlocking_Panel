@@ -31,11 +31,11 @@ public sealed partial class SvgTestWindow
         EndPan();
         OpenPointTrialWindow();
     }
-    private void OpenPointTrialWindow()
+    private void OpenPointTrialWindow(Func<Window, string?>? selectFile = null)
     {
         if (trialWindow != null) { trialWindow.Activate(); return; }
         var panel = document != null ? new ConnectedPanel(this) : null;
-        trialWindow = new PointTrialWindow(panel) { Owner = this };
+        trialWindow = new PointTrialWindow(panel, selectFile) { Owner = this };
         trialWindow.Closed += (_, _) => { panel?.Dispose(); trialWindow = null; };
         trialWindow.Show();
     }

@@ -9,7 +9,7 @@ namespace Tatehama_Interlocking_Panel.PointTrials;
 
 public sealed record TrialInputError(int Row, int Column, string Reason)
 {
-    public override string ToString() => $"貼付行 {Row}" + (Column > 0 ? $" / 列 {Column}" : "") + "：" + Reason;
+    public override string ToString() => $"TSV行 {Row}" + (Column > 0 ? $" / 列 {Column}" : "") + "：" + Reason;
 }
 public sealed record PastedPoint(int Column, string Name, int State);
 public sealed record PastedTrialRow(int Row, string Station, string Number, IReadOnlyList<string> Cells,
@@ -21,7 +21,7 @@ public sealed record PastedTrialTable(IReadOnlyList<PastedTrialRow> Rows, IReadO
     {
         var errors = new List<TrialInputError>();
         var rows = new List<PastedTrialRow>();
-        if (text.Length > 5 * 1024 * 1024) return new(rows, new[] { new TrialInputError(1, 0, "貼付データは5MB以下にしてください") }, 0);
+        if (text.Length > 5 * 1024 * 1024) return new(rows, new[] { new TrialInputError(1, 0, "TSVデータは5MB以下にしてください") }, 0);
         var records = Split(text, errors);
         int separators = 0; bool first = true;
         for (int index = 0; index < records.Count; index++)
@@ -40,7 +40,7 @@ public sealed record PastedTrialTable(IReadOnlyList<PastedTrialRow> Rows, IReadO
                 continue;
             }
             first = false;
-            if (cells.Length < 5) errors.Add(new(row, cells.Length + 1, "A列の駅コードからE列の進路名③まで含めてコピーしてください"));
+            if (cells.Length < 5) errors.Add(new(row, cells.Length + 1, "A列の駅コードからE列の進路名③まで含めて保存してください"));
             if (!Regex.IsMatch(Cell(0), @"\A[A-Za-z][A-Za-z0-9]*\z")) errors.Add(new(row, 1, "駅コードがありません、または形式が不正です（上の行から補完しません）"));
             if (!Regex.IsMatch(Cell(1), @"\A[0-9]+\z")) errors.Add(new(row, 2, "Noがありません、または整数ではありません"));
             if (records[index].Any(c => c.Contains('\n') || c.Contains('\r') || c.Contains('\t'))) errors.Add(new(row, 0, "セル内の改行・タブは設備名として扱えません"));

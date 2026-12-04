@@ -28,6 +28,8 @@ internal static class Program
         var app = new Application();
         var client = new ReceiveClient();
         var panel = new SvgTestWindow(Path.GetFullPath(args[0]), client, debugMode: false);
+        string inputPath = Path.Combine(Path.GetTempPath(), "point-trial-smoke-" + Guid.NewGuid().ToString("N") + ".tsv");
+        string? selectedPath = inputPath;
         var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         panel.Loaded += async (_, _) =>
         {
@@ -48,7 +50,7 @@ internal static class Program
                 heartbeat.Start();
                 await Until(() => Field(panel, "document") != null && client.State.HasCurrentScheduledData);
                 // Open the same method used by the stationary middle-button gesture.
-                typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, null);
+                typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, new object?[] { (Func<Window, string?>)(_ => selectedPath) });
                 var trial = (PointTrialWindow)Field(panel, "trialWindow")!;
                 var controller = (SvgPanelController)Field(panel, "controller")!;
                 // Hosted Windows runners have no audio device. Test sound requests without native playback/modal errors.
@@ -60,31 +62,45 @@ internal static class Program
                 var squareDestination = document.Layers.Single(l => l.Label == "TH999_2P");
                 Check(!controller.HasReceivedOperation(squareDestination), "square destination is inactive before origin");
                 Check(controller.HasTrialDestination(squareDestination, "TH999_2P"), "inactive destination still has a verified binding");
-                var paste = (TextBox)Field(trial, "paste")!;
-                paste.Text = "TH999\t1\tTH999_1R\t\t\t21R\nTH999\t1\t\tなし\tTH999_2R\t22R";
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "paste does not start or enable sending");
-                ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                const string validTsv = "TH999\t1\tTH999_1R\t\t\t21R\nTH999\t1\t\tなし\tTH999_2R\t22R";
+                await File.WriteAllTextAsync(inputPath, validTsv, new System.Text.UTF8Encoding(true));
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "saving a TSV does not arm or start a trial");
+                await Load();
                 Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
                 Check(simulation.Current.Get("PhysicalLevers", "TH999_1", "State") == "1"
-                    && simulation.Current.Get("PhysicalLevers", "TH999_2", "State") == "1", "validation sends no commands");
-                paste.AppendText("\n");
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "editing invalidates validation");
-                ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    && simulation.Current.Get("PhysicalLevers", "TH999_2", "State") == "1", "file validation sends no commands");
+                selectedPath = null;
+                await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "cancelled selection clears prior validation");
+                selectedPath = inputPath + ".missing";
+                await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled && ((TextBox)Field(trial, "errors")!).Text.Length > 0, "read failure cannot arm a trial");
+                selectedPath = inputPath;
+                await File.WriteAllTextAsync(inputPath, validTsv + "\nTH999\t2\tTH998_1R\t\t\t");
+                await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled && ((TextBox)Field(trial, "errors")!).Text.Contains("TSV行 3"), "syntax error blocks every row and reports source row");
+                await File.WriteAllTextAsync(inputPath, validTsv);
+                await Load();
                 await Execute(trial, visualNg: false);
                 simulation.ResetPoints();
                 client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
-                ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Load();
                 await Execute(trial, visualNg: true);
                 heartbeat.Stop();
                 // A window without a panel or input cannot start.
                 var ordinary = new PointTrialWindow(null);
                 Check(!((Button)Field(ordinary, "start")!).IsEnabled, "missing panel has no trial sender");
                 ordinary.Close();
-                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, TSV paste/validation/edit invalidation, duplicate No and sparse route slot, OK/NG and recovery.");
+                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, local TSV selection/BOM/validation/cancel/read error, duplicate No and sparse route slot, OK/NG and recovery.");
                 result = 0;
+                async Task Load()
+                {
+                    ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Until(() => !trial.IsLoading);
+                }
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
-            finally { heartbeat.Stop(); panel.Close(); await client.DisposeAsync(); app.Shutdown(result); }
+            finally { heartbeat.Stop(); panel.Close(); await client.DisposeAsync(); File.Delete(inputPath); app.Shutdown(result); }
         };
         app.Run(panel);
         return result;

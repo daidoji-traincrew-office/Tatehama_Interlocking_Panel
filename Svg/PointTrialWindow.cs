@@ -1,6 +1,8 @@
 #nullable enable
 using System;
 using System.Linq;
+using System.IO;
+using Microsoft.Win32;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -19,9 +21,12 @@ public sealed class PointTrialWindow : Window
     private readonly Button ng = new() { Content = "目視 NG", IsEnabled = false, Margin = new Thickness(5) };
     private readonly TextBox reason = new() { MinWidth = 200, Margin = new Thickness(5), ToolTip = "NG理由" };
     private readonly DataGrid results = new() { IsReadOnly = true, AutoGenerateColumns = true, CanUserAddRows = false };
-    private readonly Button load = new() { Content = "貼付データを検証", Margin = new Thickness(5) };
-    private readonly TextBox paste = new() { AcceptsReturn = true, AcceptsTab = true, Height = 110,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(8) };
+    private readonly Button load = new() { Content = "TSVファイルを選択", Margin = new Thickness(5) };
+    private readonly TextBlock fileName = new() { Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap };
+    private readonly LocalTsvInput input = new();
+    private CancellationTokenSource? loading;
+    private bool closed;
+    public bool IsLoading => loading != null;
     private readonly TextBox errors = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 110,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(8) };
     private PastedTrialTable? table;
@@ -31,29 +36,50 @@ public sealed class PointTrialWindow : Window
     private TaskCompletionSource<TrialVisualDecision>? judgment;
     private Task? run;
     public bool IsRunning => run is { IsCompleted: false };
-    public PointTrialWindow(ITrialPanel? panel)
+    public PointTrialWindow(ITrialPanel? panel, Func<Window, string?>? selectFile = null)
     {
         Title = "ポイント試験（結果は画面表示のみ）"; Width = 900; Height = 720;
         var root = new DockPanel();
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top);
         header.Children.Add(new TextBlock { Text = "通常盤の表示を確認してください。中止時も試験で変更した設備を復旧します。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
-        header.Children.Add(new TextBlock { Text = "表のA列（駅コード）から最後の転てつ器列までをタブ区切りで貼り付け、検証してください。見出し・空行も含められます。貼付だけでは送信しません。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
-        header.Children.Add(paste); header.Children.Add(errors); header.Children.Add(progress);
+        header.Children.Add(new TextBlock { Text = "Sheetsの「ポイント試験順序」をローカルTSVに保存して選択してください。読込・検証だけでは送信しません。開始ボタンで試験します。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
+        header.Children.Add(fileName); header.Children.Add(errors); header.Children.Add(progress);
         var buttons = new WrapPanel();
         foreach (var control in new UIElement[] { load, station, start, stop, ok, ng, reason }) buttons.Children.Add(control);
         header.Children.Add(buttons); root.Children.Add(header); root.Children.Add(results); Content = root;
         start.IsEnabled = false;
         load.IsEnabled = panel is ITrialTablePanel;
-        progress.Text = "表を貼り付けて検証し、駅を選択してください。開始すると通常盤の現在の接続先へ操作を送信します。";
-        paste.TextChanged += (_, _) => { table = null; source = null; start.IsEnabled = false; station.ItemsSource = null; errors.Text = "貼付内容は未検証です。"; };
-        load.Click += (_, _) =>
+        progress.Text = "TSVファイルを選択してください。開始すると通常盤の現在の接続先へ操作を送信します。";
+        selectFile ??= owner =>
         {
-            table = PastedTrialTable.Parse(paste.Text);
-            source = null; start.IsEnabled = false;
-            errors.Text = string.Join(Environment.NewLine, table.Errors);
-            station.ItemsSource = table.IsValid ? table.Rows.Select(r => r.Station).Distinct().ToArray() : Array.Empty<string>();
-            station.SelectedIndex = table.IsValid ? 0 : -1;
-            ValidateSelection();
+            var dialog = new OpenFileDialog { Filter = "タブ区切りファイル (*.tsv;*.txt)|*.tsv;*.txt", CheckFileExists = true, Multiselect = false };
+            return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
+        };
+        load.Click += async (_, _) =>
+        {
+            if (IsRunning || IsLoading) return;
+            input.Clear(); table = null; source = null; start.IsEnabled = false; station.ItemsSource = null;
+            fileName.Text = ""; errors.Text = "";
+            load.IsEnabled = station.IsEnabled = false;
+            loading = new CancellationTokenSource();
+            try
+            {
+                string? path = selectFile(this);
+                await input.LoadAsync(path, loading.Token);
+                if (closed) return;
+                table = input.Table;
+                if (table == null) { progress.Text = "ファイル選択をキャンセルしました。試験定義は未読込です。"; return; }
+                fileName.Text = input.FileName;
+                errors.Text = string.Join(Environment.NewLine, table.Errors);
+                station.ItemsSource = table.IsValid ? table.Rows.Select(r => r.Station).Distinct().ToArray() : Array.Empty<string>();
+                station.SelectedIndex = table.IsValid ? 0 : -1;
+                if (!table.IsValid) progress.Text = "TSVにエラーがあるため開始できません。";
+                else ValidateSelection();
+            }
+            catch (OperationCanceledException) { progress.Text = "読込を中止しました。試験定義は未読込です。"; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            { errors.Text = "TSVを読み込めません：" + e.Message; progress.Text = "試験定義は未読込です。"; }
+            finally { loading.Dispose(); loading = null; if (!closed) load.IsEnabled = station.IsEnabled = true; }
         };
         station.SelectionChanged += (_, _) => ValidateSelection();
         bool ValidateSelection()
@@ -64,18 +90,18 @@ public sealed class PointTrialWindow : Window
             errors.Text = string.Join(Environment.NewLine, resolved.Errors);
             source = resolved.Source;
             start.IsEnabled = source != null && !IsRunning;
-            progress.Text = $"貼付 {table.Rows.Count}行 / {table.Rows.Select(r => r.Station).Distinct().Count()}駅。選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
+            progress.Text = $"TSV {table.Rows.Count}行 / {table.Rows.Select(r => r.Station).Distinct().Count()}駅。選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
                 (source == null ? "設備対応を確定できないため開始できません。" : "検証済み。開始ボタンで操作を送信します。");
             return source != null;
         }
         start.Click += async (_, _) =>
         {
-            if (panel == null || IsRunning || !ValidateSelection() || source == null || station.SelectedItem is not string selectedStation) return;
+            if (panel == null || IsRunning || IsLoading || !ValidateSelection() || source == null || station.SelectedItem is not string selectedStation) return;
             cancel = new CancellationTokenSource();
-            start.IsEnabled = load.IsEnabled = station.IsEnabled = paste.IsEnabled = false; stop.IsEnabled = true; results.ItemsSource = null;
+            start.IsEnabled = load.IsEnabled = station.IsEnabled = false; stop.IsEnabled = true; results.ItemsSource = null;
             run = Run(panel, source, selectedStation, cancel.Token);
             await run;
-            stop.IsEnabled = false; load.IsEnabled = station.IsEnabled = paste.IsEnabled = true; start.IsEnabled = false; source = null;
+            stop.IsEnabled = false; load.IsEnabled = station.IsEnabled = true; start.IsEnabled = false; source = null;
             cancel.Dispose(); cancel = null;
         };
         stop.Click += (_, _) => cancel?.Cancel();
@@ -87,6 +113,7 @@ public sealed class PointTrialWindow : Window
         };
         Closing += async (_, e) =>
         {
+            closed = true; loading?.Cancel();
             if (!IsRunning) return;
             e.Cancel = true;
             await StopAsync();
