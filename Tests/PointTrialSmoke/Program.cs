@@ -1,3 +1,13 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http.Connections;
+using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Tatehama_Interlocking_Panel.Communication;
+using Tatehama_Interlocking_Panel.PointTrials;
 using System.Collections;
 using System.IO;
 using System.Reflection;
@@ -13,29 +23,50 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        if (args.Length != 1) { Console.Error.WriteLine("PointTrialSmoke <Samples/PointTrial.svg>"); return 2; }
+        if (args.Length != 1) { Console.Error.WriteLine("PointTrialSmoke <Tests/Fixtures/PointTrial.svg>"); return 2; }
         int result = 1;
         var app = new Application();
-        var panel = SvgTestWindow.CreatePointTrialDemo(Path.GetFullPath(args[0]));
+        var client = new ReceiveClient();
+        var panel = new SvgTestWindow(Path.GetFullPath(args[0]), client, debugMode: false);
         panel.Loaded += async (_, _) =>
         {
             try
             {
-                await Until(() => Field(panel, "document") != null);
+                using var server = new TestServer(new WebHostBuilder().ConfigureServices(s =>
+                { s.AddRouting(); s.AddSignalR(); s.AddSingleton<TrialSimulation>(); }).Configure(a =>
+                { a.UseRouting(); a.UseEndpoints(e => e.MapHub<FixtureHub>("/hub/interlocking")); }));
+                await using var connection = new HubConnectionBuilder().WithUrl("http://localhost/hub/interlocking", o =>
+                { o.Transports = HttpTransportType.LongPolling; o.HttpMessageHandlerFactory = _ => server.CreateHandler(); }).Build();
+                client.State.BeginConnection();
+                connection.On<JsonElement>("ReceiveData", client.State.AcceptData);
+                connection.On<JsonElement>("ReceiveSignalData", client.State.AcceptSignals);
+                await connection.StartAsync();
+                typeof(ReceiveClient).GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(client, connection);
+                var simulation = server.Services.GetRequiredService<TrialSimulation>();
+                var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                heartbeat.Tick += (_, _) => { client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals); };
+                heartbeat.Start();
+                await Until(() => Field(panel, "document") != null && client.State.HasCurrentScheduledData);
                 // Open the same method used by the stationary middle-button gesture.
                 typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, null);
                 var trial = (PointTrialWindow)Field(panel, "trialWindow")!;
+                var input = JsonTrialSource.Parse(JsonSerializer.Serialize(await new SyntheticTrialSource().ReadAsync(CancellationToken.None)));
+                typeof(PointTrialWindow).GetField("source", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(trial, input);
+                var station = (ComboBox)Field(trial, "station")!;
+                station.ItemsSource = new[] { SyntheticTrialSource.Station }; station.SelectedIndex = 0;
+                ((Button)Field(trial, "start")!).IsEnabled = true;
                 await Execute(trial, visualNg: false);
                 await Execute(trial, visualNg: true);
-                // Ordinary panel path is deliberately disabled, even with a valid SVG loaded.
+                heartbeat.Stop();
+                // A window without a panel or input cannot start.
                 var ordinary = new PointTrialWindow(null);
-                Check(!((Button)Field(ordinary, "start")!).IsEnabled, "ordinary connection has no trial sender");
+                Check(!((Button)Field(ordinary, "start")!).IsEnabled, "missing panel has no trial sender");
                 ordinary.Close();
-                Console.WriteLine("PASS: ordinary-entry blocking, actual SVG light/track render differences, two-route row, duplicate row, OK/NG and recovery.");
+                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, two-route row, duplicate row, OK/NG and recovery.");
                 result = 0;
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
-            finally { panel.Close(); app.Shutdown(result); }
+            finally { panel.Close(); await client.DisposeAsync(); app.Shutdown(result); }
         };
         app.Run(panel);
         return result;
@@ -69,6 +100,18 @@ internal static class Program
         Check(rows.Length == 3, "duplicate route occurrences retained");
         Check(rows.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")), "visual outcomes retained after recovery");
         Check(rows.All(r => !r.GetType().GetProperty("理由")!.GetValue(r)!.ToString()!.Contains("復旧未確認")), "recovery confirmed");
+    }
+    public sealed class FixtureHub(TrialSimulation simulation) : Hub
+    {
+        public Task<JsonElement> SetPhysicalLeverData(JsonElement payload) => Apply(PanelOperation.Lever(payload.GetProperty("Name").GetString()!, payload.GetProperty("State").GetInt32()));
+        public Task<JsonElement> SetDestinationButtonState(JsonElement payload) => Apply(PanelOperation.Button(payload.GetProperty("Name").GetString()!, payload.GetProperty("IsRaised").GetInt32() == 1));
+        private async Task<JsonElement> Apply(PanelOperation operation)
+        {
+            if (!await simulation.SendAsync(operation, CancellationToken.None)) throw new HubException("Unknown fixture equipment");
+            await Clients.Caller.SendAsync("ReceiveData", simulation.Snapshot.Data);
+            await Clients.Caller.SendAsync("ReceiveSignalData", simulation.Snapshot.Signals);
+            return operation.Payload;
+        }
     }
     private static object? Field(object obj, string name) => obj.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(obj);
     private static void Check(bool success, string label) { if (!success) throw new InvalidOperationException(label); }

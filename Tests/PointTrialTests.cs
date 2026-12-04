@@ -10,9 +10,9 @@ public class PointTrialTests
     private static Task<TrialVisualDecision> Ok(TrialRow _, CancellationToken token) => Task.FromResult(new TrialVisualDecision(true, ""));
 
     [Fact]
-    public async Task OrdinaryConnectionCannotSendEvenWithValidInput()
+    public async Task DisconnectedPanelCannotSendEvenWithValidInput()
     {
-        var panel = new FakePanel(A) { IsIsolatedSimulation = false };
+        var panel = new FakePanel(A) { CanOperate = false };
         await Assert.ThrowsAsync<InvalidOperationException>(() => new TrialRunner(panel).RunAsync(new Source(Row(1, A)), "TH999", Ok, CancellationToken.None));
         Assert.Empty(panel.Calls);
     }
@@ -242,6 +242,56 @@ public class PointTrialTests
         Assert.Contains("断芯", result[0].Reason); Assert.Equal("未実行", result[1].Outcome);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CenterCanChangeBothDrawingsButOnlyExpectedReverseCompletes(bool reachesReverse)
+    {
+        var point = new TrialField("Points", "TH999_W1", "State");
+        var route = A with { Evidence = new[] { new TrialTransition(point, "0", "1") } };
+        var p = new FakePanel(route) { ChangeOnPress = false, RenderIntermediate = true };
+        var clock = new FakeClock();
+        bool centerChangesBoth = false;
+        clock.OnDelay = () =>
+        {
+            var value = reachesReverse && clock.Now >= TimeSpan.FromSeconds(2) ? "1" : "2";
+            p.Set(point, value);
+            if (value == "2")
+            {
+                var render = p.CaptureAsync(route.Lights.Concat(route.Tracks), CancellationToken.None).Result;
+                centerChangesBoth |= render.Values.All(v => v == "rendered-lit");
+            }
+        };
+        int judgments = 0;
+        var result = await new TrialRunner(p, clock).RunAsync(new Source(Row(1, route)), "TH999", (_, _) =>
+        { judgments++; return Task.FromResult(new TrialVisualDecision(true, "")); }, CancellationToken.None);
+        Assert.True(centerChangesBoth);
+        Assert.Equal(reachesReverse ? "OK" : "NG", result[0].Outcome);
+        Assert.Equal(reachesReverse ? 1 : 0, judgments);
+        if (!reachesReverse) Assert.Contains("15秒タイムアウト", result[0].Reason);
+    }
+
+    [Fact]
+    public async Task NeutralLeverDoesNotRequireSwitchToReturnToPreviousDirection()
+    {
+        var route = A with { Evidence = new[] { new TrialTransition(new("Points", "TH999_W1", "State"), "0", "1") } };
+        var p = new FakePanel(route) { KeepPointOnRestore = true };
+        var result = await Run(p, new FakeClock(), Row(1, route));
+        Assert.Equal("OK", result[0].Outcome);
+        Assert.Equal("1", p.Current.Get(route.Evidence[0].Field));
+        Assert.Equal("1", p.Current.Get("PhysicalLevers", route.Lever, "State"));
+    }
+
+    [Fact]
+    public async Task InitialZeroBeforeScheduledPressIsNotMistakenForAutomaticDrop()
+    {
+        var p = new FakePanel(A) { DelayPressNotification = true };
+        var clock = new FakeClock { OnDelay = p.Flush };
+        var result = await Run(p, clock, Row(1, A));
+        Assert.Equal("OK", result[0].Outcome);
+        Assert.Contains("release:" + A.Destination, p.Calls);
+    }
+
     private static Task<IReadOnlyList<TrialResult>> Run(FakePanel panel, FakeClock clock, params TrialRow[] rows)
         => new TrialRunner(panel, clock).RunAsync(new Source(rows), "TH999", Ok, CancellationToken.None);
     private sealed class Source(params TrialRow[] rows) : IPointTrialSource
@@ -260,12 +310,14 @@ public class PointTrialTests
         private readonly Dictionary<TrialField, string> data = new();
         private readonly TrialRoute[] routes;
         public List<string> Calls { get; } = new();
-        public bool IsIsolatedSimulation { get; set; } = true;
-        public bool ChangeOnPress = true, AutoDrop, FailRecovery, MissingVisual, RenderLights = true, RenderTracks = true;
+        public bool CanOperate { get; set; } = true;
+        public bool ChangeOnPress = true, AutoDrop, DelayPressNotification, FailRecovery, MissingVisual, KeepPointOnRestore, RenderIntermediate, RenderLights = true, RenderTracks = true;
         public string? FailRoute;
         public Action<TrialRoute>? OnSet;
         public TrialFrame Frame;
         public TrialFrame Current => Frame;
+        public IDisposable? TryBeginTrial(string station) => new NoopSession();
+        private sealed class NoopSession : IDisposable { public void Dispose() { } }
         public event Action<TrialFrame>? Received;
         public FakePanel(params TrialRoute[] routes)
         {
@@ -281,6 +333,7 @@ public class PointTrialTests
             Frame = new(1, 1, true, true, true, new Dictionary<TrialField, string>(data));
         }
         public void Set(TrialField field, string value) { data[field] = value; Publish(); }
+        public void Flush() => Publish();
         private void Publish() { Frame = Frame with { Sequence = Frame.Sequence + 1, Values = new Dictionary<TrialField, string>(data) }; Received?.Invoke(Frame); }
         public void Change(TrialRoute r) { foreach (var e in r.Evidence) data[e.Field] = e.After; Publish(); }
         public string? Validate(TrialRoute r) => null;
@@ -291,7 +344,7 @@ public class PointTrialTests
             Calls.Add((restore ? "restore:" : "set:") + r.Name);
             if (restore && FailRecovery) return Task.FromResult(false);
             data[new("PhysicalLevers", r.Lever, "State")] = restore ? "1" : r.Direction.ToString();
-            if (restore) { data[new("Routes", r.Name, "IsRouteSecured")] = "0"; foreach (var e in r.Evidence) data[e.Field] = e.Before; }
+            if (restore) { data[new("Routes", r.Name, "IsRouteSecured")] = "0"; foreach (var e in r.Evidence) if (!KeepPointOnRestore || e.Field.Collection != "Points") data[e.Field] = e.Before; }
             Publish(); if (!restore) OnSet?.Invoke(r);
             return Task.FromResult(restore || r.Name != FailRoute);
         }
@@ -301,14 +354,14 @@ public class PointTrialTests
             data[new("PhysicalButtons", name, "IsRaised")] = pressed && !AutoDrop ? "1" : "0";
             var route = routes.Single(r => r.Destination == name);
             if (pressed) { data[new("Routes", route.Name, "IsRouteSecured")] = "1"; if (ChangeOnPress) foreach (var e in route.Evidence) data[e.Field] = e.After; }
-            Publish(); return Task.FromResult(true);
+            if (!pressed || !DelayPressNotification) Publish(); return Task.FromResult(true);
         }
         public Task<IReadOnlyDictionary<TrialVisual, string>> CaptureAsync(IEnumerable<TrialVisual> parts, CancellationToken token)
         {
             var values = (MissingVisual ? parts.Skip(1) : parts).ToDictionary(p => p, p =>
             {
                 var route = routes.Single(r => r.Lights.Contains(p) || r.Tracks.Contains(p));
-                return (p.Part == "TrackLight" ? RenderTracks : RenderLights) && route.Evidence.Any(e => Current.Get(e.Field) == e.After) ? "rendered-lit" : "rendered-dark";
+                return (p.Part == "TrackLight" ? RenderTracks : RenderLights) && route.Evidence.Any(e => RenderIntermediate ? Current.Get(e.Field) != e.Before : Current.Get(e.Field) == e.After) ? "rendered-lit" : "rendered-dark";
             });
             return Task.FromResult<IReadOnlyDictionary<TrialVisual, string>>(values);
         }

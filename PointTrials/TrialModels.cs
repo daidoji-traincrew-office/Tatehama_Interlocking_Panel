@@ -31,10 +31,11 @@ public sealed record TrialResult(int SourceRow, string Number, int Position, str
     string Outcome, string Reason, bool? LightChanged = null, bool? TrackChanged = null, bool? VisualOk = null);
 public sealed record TrialVisualDecision(bool Ok, string Reason);
 
-/// <summary>Only an in-process simulation implements this boundary in the app. No ReceiveClient sender.</summary>
+/// <summary>通常盤の接続・操作・表示を試験実行器へ渡す境界。</summary>
 public interface ITrialPanel
 {
-    bool IsIsolatedSimulation { get; }
+    bool CanOperate { get; }
+    IDisposable? TryBeginTrial(string station);
     TrialFrame Current { get; }
     event Action<TrialFrame>? Received;
     string? Validate(TrialRoute route);

@@ -20,16 +20,7 @@ public sealed partial class SvgTestWindow
     private readonly StationaryMiddleHold trialHold = new();
     private readonly System.Diagnostics.Stopwatch trialTime = System.Diagnostics.Stopwatch.StartNew();
     private PointTrialWindow? trialWindow;
-    private TrialSimulation? trialSimulation;
-    private bool TrialRunning => trialWindow?.IsRunning == true;
-    /// <summary>Explicit isolated entry; does not create StationSelectionWindow or connect/authenticate.</summary>
-    public static SvgTestWindow CreatePointTrialDemo(string path)
-    {
-        var window = new SvgTestWindow(path, debugMode: false);
-        window.trialSimulation = new TrialSimulation();
-        window.Title = "TH999 合成模擬盤（外部接続なし）";
-        return window;
-    }
+    private bool TrialRunning => client.IsTrialRunning;
     private void PollTrialHold()
     {
         if (debugMode || closing || closed) return;
@@ -43,34 +34,63 @@ public sealed partial class SvgTestWindow
     private void OpenPointTrialWindow()
     {
         if (trialWindow != null) { trialWindow.Activate(); return; }
-        ITrialPanel? panel = trialSimulation != null && document != null ? new SimulationPanel(this, trialSimulation) : null;
+        var panel = document != null ? new ConnectedPanel(this) : null;
         trialWindow = new PointTrialWindow(panel) { Owner = this };
-        trialWindow.Closed += (_, _) => trialWindow = null;
+        trialWindow.Closed += (_, _) => { panel?.Dispose(); trialWindow = null; };
         trialWindow.Show();
     }
-    private void RefreshSimulation()
+    private void RefreshTrialPanel() => ApplySnapshot(client.State.Snapshot, false);
+    private sealed class ConnectedPanel : ITrialPanel, IDisposable
     {
-        if (trialSimulation != null && controller != null) ApplySnapshot(trialSimulation.Snapshot, false);
-    }
-    private sealed class SimulationPanel(SvgTestWindow owner, TrialSimulation simulation) : ITrialPanel
-    {
+        private readonly SvgTestWindow owner;
+        private ReceiveClient.TrialSession? session;
+        private string station = "";
         private readonly Dictionary<string, PanelOperation> releases = new();
-        public bool IsIsolatedSimulation => ReferenceEquals(owner.trialSimulation, simulation);
+        public ConnectedPanel(SvgTestWindow owner)
+        {
+            this.owner = owner;
+            owner.client.State.ScheduledChanged += OnScheduled;
+            owner.client.StatusChanged += OnStatus;
+        }
+        public bool CanOperate => owner.client.IsConnected && !owner.closed;
+        public IDisposable? TryBeginTrial(string station)
+        {
+            this.station = station;
+            releases.Clear();
+            return session = owner.client.TryBeginTrial();
+        }
         public TrialFrame Current
         {
             get
             {
-                bool clear = owner.document != null && owner.document.Layers.Where(l => l.Label == "TH999_CABLE-FAILURE")
-                    .Select(l => owner.document.GetState(l).OtherLight == 0).SingleOrDefault();
-                return simulation.Current with { CableClear = clear };
+                var lamps = owner.document.Layers.Where(l => l.Label == station + "_CABLE-FAILURE").ToArray();
+                bool clear = lamps.Length == 1 && owner.document.GetState(lamps[0]).OtherLight == 0;
+                return TrialFrameReader.Read(owner.client.State, owner.client.IsConnected, clear);
             }
         }
-        public event Action<TrialFrame>? Received { add => simulation.Received += value; remove => simulation.Received -= value; }
-        private SvgPart? Layer(string name) => owner.document.Layers.Where(l => l.Label == name).SingleOrDefault();
+        public event Action<TrialFrame>? Received;
+        private void OnScheduled() => Received?.Invoke(TrialFrameReader.Read(owner.client.State, owner.client.IsConnected,
+            owner.client.IsConnected && owner.client.State.HasCurrentScheduledData));
+        private void OnStatus(string _) => OnScheduled();
+        public void Dispose()
+        {
+            owner.client.State.ScheduledChanged -= OnScheduled;
+            owner.client.StatusChanged -= OnStatus;
+            session?.Dispose();
+        }
+        private SvgPart? Layer(string name)
+        {
+            var matches = owner.document.Layers.Where(l => l.Label == name).ToArray();
+            return matches.Length == 1 ? matches[0] : null;
+        }
         public string? Validate(TrialRoute route)
         {
             var layer = Layer(route.OriginLayer);
             if (layer == null || !owner.controller.HasReceivedOperation(layer)) return "発点・てこの対象SVG設備なし";
+            var initialOperation = owner.controller.CreateOperation(layer, route.Direction == 2, false);
+            if (initialOperation == null || initialOperation.Collection != "PhysicalLevers" || initialOperation.Name != route.Lever
+                || initialOperation.Payload.GetProperty("State").GetInt32() != route.Direction) return "発点の現在表示と定時受信の初期状態が一致しない";
+            if (owner.controller.IsLegacyRouteButton(layer) != (route.CancelLayer != null)) return "発点方式と取消ボタンの対応が不一致";
             if (route.CancelLayer != null && (Layer(route.CancelLayer) is not SvgPart cancel || !owner.controller.IsRouteCancellationAction(cancel))) return "取消ボタンの対応根拠なし";
             if (route.Destination != null && (Layer(route.Destination) is not SvgPart destination || !owner.controller.HasReceivedOperation(destination))) return "着点の対象SVG設備なし";
             return null;
@@ -78,8 +98,8 @@ public sealed partial class SvgTestWindow
         public async Task<bool> OperateAsync(TrialRoute route, bool restore, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (!IsIsolatedSimulation || owner.closed) return false;
-            owner.RefreshSimulation();
+            if (!CanOperate || owner.closed) return false;
+            owner.RefreshTrialPanel();
             var layer = Layer(route.OriginLayer);
             if (layer == null) return false;
             PanelOperation? operation;
@@ -99,16 +119,16 @@ public sealed partial class SvgTestWindow
             if (operation == null || operation.Collection != "PhysicalLevers" || operation.Name != route.Lever
                 || operation.Payload.GetProperty("State").GetInt32() != (restore ? 1 : route.Direction)) return false;
             var undo = owner.controller.RememberLocalOperation(layer, operation);
-            bool sent = await simulation.SendAsync(operation, token);
+            bool sent = session != null && await session.SendAsync(operation, token);
             if (!sent) undo?.Invoke();
-            owner.RefreshSimulation();
+            owner.RefreshTrialPanel();
             return sent;
         }
         public async Task<bool> ButtonAsync(string name, bool pressed, CancellationToken token)
         {
             token.ThrowIfCancellationRequested();
-            if (!IsIsolatedSimulation || owner.closed) return false;
-            owner.RefreshSimulation();
+            if (!CanOperate || owner.closed) return false;
+            owner.RefreshTrialPanel();
             var layer = Layer(name);
             if (layer == null || !owner.controller.HasReceivedOperation(layer)) return false;
             var operation = pressed ? owner.controller.CreateOperation(layer, false, false) : releases.GetValueOrDefault(name);
@@ -121,15 +141,15 @@ public sealed partial class SvgTestWindow
                 releases[name] = release;
             }
             var undo = owner.controller.RememberLocalOperation(layer, operation);
-            bool sent = await simulation.SendAsync(operation, token);
+            bool sent = session != null && await session.SendAsync(operation, token);
             if (!sent) undo?.Invoke();
             if (sent && !pressed) releases.Remove(name);
-            owner.RefreshSimulation();
+            owner.RefreshTrialPanel();
             return sent;
         }
         public async Task<IReadOnlyDictionary<TrialVisual, string>> CaptureAsync(IEnumerable<TrialVisual> parts, CancellationToken token)
         {
-            token.ThrowIfCancellationRequested(); owner.RefreshSimulation();
+            token.ThrowIfCancellationRequested(); owner.RefreshTrialPanel();
             await Dispatcher.Yield(DispatcherPriority.Render);
             token.ThrowIfCancellationRequested();
             var captures = new Dictionary<TrialVisual, string>();

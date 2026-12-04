@@ -19,7 +19,8 @@ public sealed class TrialRunner
         Func<TrialRow, CancellationToken, Task<TrialVisualDecision>> judge, CancellationToken cancel)
     {
         if (running) throw new InvalidOperationException("試験は実行中です");
-        if (!panel.IsIsolatedSimulation) throw new InvalidOperationException("通常接続では試験操作を送信できません");
+        if (!panel.CanOperate) throw new InvalidOperationException("接続を確認してください");
+        using var session = panel.TryBeginTrial(station) ?? throw new InvalidOperationException("他の操作・試験が実行中です");
         running = true;
         var results = new List<TrialResult>();
         try
@@ -68,12 +69,13 @@ public sealed class TrialRunner
                 if (frame.Epoch != initial.Epoch || !frame.Connected || !frame.Fresh || !frame.CableClear) invalidSession = true;
                 if (frame.Epoch != initial.Epoch || frame.Sequence <= lastSequence) return;
                 lastSequence = frame.Sequence;
+                var previous = latest;
                 latest = frame;
                 foreach (var route in row.Routes.Where(r => active.Contains(r.Name)))
                 {
-                    if (frame.Get("Routes", route.Name, "IsRouteSecured") == "1") secured.Add(route.Name);
+                    if (previous.Get("Routes", route.Name, "IsRouteSecured") == "0" && frame.Get("Routes", route.Name, "IsRouteSecured") == "1") secured.Add(route.Name);
                     foreach (var evidence in route.Evidence)
-                        if (frame.Get(evidence.Field) == evidence.After) seen.Add(evidence.Field);
+                        if (previous.Get(evidence.Field) != evidence.After && frame.Get(evidence.Field) == evidence.After) seen.Add(evidence.Field);
                 }
             }
         }
@@ -189,7 +191,9 @@ public sealed class TrialRunner
         bool IsRestored(TrialRoute r, TrialFrame frame) => frame.Get("PhysicalLevers", r.Lever, "State") == "1"
             && frame.Get("Routes", r.Name, "IsRouteSecured") == "0"
             && (r.Destination == null || frame.Get("PhysicalButtons", r.Destination, "IsRaised") == "0")
-            && r.Evidence.All(e => frame.Get(e.Field) == initial.Get(e.Field));
+            // Returning levers does not command switches back to their previous position.
+            && r.Evidence.Where(e => e.Field.Collection == "TrackCircuits" && e.Field.Property == "Lock")
+                .All(e => frame.Get(e.Field) == initial.Get(e.Field));
 
         void EnsureEvidence()
         {
@@ -202,7 +206,7 @@ public sealed class TrialRunner
         {
             var current = panel.Current;
             bool invalid; lock (gate) invalid = invalidSession;
-            if (!panel.IsIsolatedSimulation || invalid || current.Epoch != initial.Epoch || !current.Connected || !current.Fresh || !current.CableClear)
+            if (!panel.CanOperate || invalid || current.Epoch != initial.Epoch || !current.Connected || !current.Fresh || !current.CableClear)
                 throw new TrialFailure("断芯・切断・再接続・必要データ欠落：試験中断");
         }
         async Task ReleaseSecuredAsync(CancellationToken token)
@@ -210,9 +214,11 @@ public sealed class TrialRunner
             foreach (var route in owned)
             {
                 if (route.Destination == null || !pressed.Contains(route.Destination)) continue;
-                if (panel.Current.Get("PhysicalButtons", route.Destination, "IsRaised") == "0") { pressed.Remove(route.Destination); continue; }
                 bool ready; lock (gate) ready = secured.Contains(route.Name);
-                if (!ready) continue;
+                if (!ready) continue; // The initial scheduled value can still be 0 after the press response.
+                var buttonState = panel.Current.Get("PhysicalButtons", route.Destination, "IsRaised");
+                if (buttonState == "0") { pressed.Remove(route.Destination); continue; }
+                if (buttonState != "1") throw new TrialFailure("着点の受信状態が不明");
                 using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
                 limit.CancelAfter(TimeSpan.FromSeconds(10));
                 if (!await panel.ButtonAsync(route.Destination, false, limit.Token)) throw new TrialFailure("着点圧下解除失敗");

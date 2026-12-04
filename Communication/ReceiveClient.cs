@@ -43,26 +43,63 @@ public sealed class ReceiveClient : IAsyncDisposable
     /// <summary>操作を送信できる実接続状態。</summary>
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
-    /// <summary>押下と解放を順番に送り、操作応答を受信ストアへ統合する。再送は行わない。</summary>
-    public async Task<bool> SendOperationAsync(PanelOperation operation)
+    private readonly object _trialLock = new();
+    private TrialSession? _trialSession;
+    public bool IsTrialRunning { get { lock (_trialLock) return _trialSession != null; } }
+
+    /// <summary>同じ接続を使う全盤で試験と手動操作を排他する。</summary>
+    public TrialSession? TryBeginTrial()
+    {
+        if (!_operations.Wait(0)) return null;
+        try
+        {
+            lock (_trialLock)
+            {
+                if (_trialSession != null || !IsConnected || _disposed) return null;
+                return _trialSession = new TrialSession(this, _connection!, State.ConnectionEpoch);
+            }
+        }
+        finally { _operations.Release(); }
+    }
+    public sealed class TrialSession : IDisposable
+    {
+        private readonly ReceiveClient owner;
+        internal readonly HubConnection Connection;
+        internal readonly long Epoch;
+        internal TrialSession(ReceiveClient owner, HubConnection connection, long epoch)
+        { this.owner = owner; Connection = connection; Epoch = epoch; }
+        public Task<bool> SendAsync(PanelOperation operation, CancellationToken token) => owner.SendCoreAsync(operation, token, this);
+        public void Dispose() { lock (owner._trialLock) if (ReferenceEquals(owner._trialSession, this)) owner._trialSession = null; }
+    }
+    public Task<bool> SendOperationAsync(PanelOperation operation) => SendCoreAsync(operation, CancellationToken.None, null);
+    public Task<bool> SendOperationAsync(PanelOperation operation, CancellationToken cancellationToken)
+        => SendCoreAsync(operation, cancellationToken, null);
+
+    private async Task<bool> SendCoreAsync(PanelOperation operation, CancellationToken cancellationToken, TrialSession? trial)
     {
         ArgumentNullException.ThrowIfNull(operation);
         var connection = _connection;
-        if (_disposed || connection?.State != HubConnectionState.Connected) return false;
-        await _operations.WaitAsync();
+        bool Allowed()
+        {
+            lock (_trialLock) return !_disposed && connection?.State == HubConnectionState.Connected
+                && ReferenceEquals(connection, _connection) && ReferenceEquals(_trialSession, trial)
+                && (trial == null || (ReferenceEquals(trial.Connection, connection) && trial.Epoch == State.ConnectionEpoch));
+        }
+        if (!Allowed()) return false;
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _cancellation?.Token ?? CancellationToken.None);
+        try { await _operations.WaitAsync(linked.Token); }
+        catch (OperationCanceledException) when (trial == null && !cancellationToken.IsCancellationRequested) { return false; }
         try
         {
-            if (_disposed || !ReferenceEquals(connection, _connection) || connection.State != HubConnectionState.Connected) return false;
-            var response = await connection.InvokeAsync<JsonElement>(operation.Method, operation.Payload, _cancellation?.Token ?? CancellationToken.None);
-            if (!ReferenceEquals(connection, _connection)) return false;
+            if (!Allowed()) return false;
+            var response = await connection!.InvokeAsync<JsonElement>(operation.Method, operation.Payload, linked.Token);
+            if (!Allowed()) return false;
             State.AcceptOperationResponse(operation, response);
             return response.ValueKind == JsonValueKind.Object;
         }
-        catch (Exception)
-        {
-            SetStatus("操作を送信できませんでした");
-            return false;
-        }
+        catch (OperationCanceledException) when (linked.IsCancellationRequested)
+        { if (trial != null || cancellationToken.IsCancellationRequested) throw; return false; }
+        catch (Exception) { SetStatus("操作を送信できませんでした"); return false; }
         finally { _operations.Release(); }
     }
 
@@ -139,8 +176,10 @@ public sealed class ReceiveClient : IAsyncDisposable
                     var endpoint = new Uri(server, "/hub/interlocking?access_token=" + Uri.EscapeDataString(token));
                     await using var connection = new HubConnectionBuilder().WithUrl(endpoint).Build();
                     var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-                    connection.On<JsonElement>("ReceiveData", State.AcceptData);
-                    connection.On<JsonElement>("ReceiveSignalData", State.AcceptSignals);
+                    State.BeginConnection();
+                    long receiveEpoch = State.ConnectionEpoch;
+                    connection.On<JsonElement>("ReceiveData", data => State.AcceptData(data, receiveEpoch));
+                    connection.On<JsonElement>("ReceiveSignalData", data => State.AcceptSignals(data, receiveEpoch));
                     connection.Closed += _ => { closed.TrySetResult(); return Task.CompletedTask; };
                     SetStatus("接続中");
                     await connection.StartAsync(cancellationToken);

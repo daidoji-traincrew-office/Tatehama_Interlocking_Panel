@@ -19,6 +19,22 @@ public sealed class ReceiveState
     private long _signalCount;
     private long? _lastDataReceiveTimestamp;
     private long? _lastSignalReceiveTimestamp;
+    private JsonElement _scheduledData, _scheduledSignals;
+    private long _connectionEpoch, _scheduledSequence;
+    public long ConnectionEpoch { get { lock (_sync) return _connectionEpoch; } }
+    public long ScheduledSequence { get { lock (_sync) return _scheduledSequence; } }
+    public bool HasCurrentScheduledData { get { lock (_sync) return _scheduledData.ValueKind == JsonValueKind.Object
+        && _scheduledSignals.ValueKind == JsonValueKind.Array && HasRecentScheduledData; } }
+    public ReceiveSnapshot ScheduledSnapshot { get { lock (_sync) return new(_scheduledData, _scheduledSignals, _dataCount, _signalCount); } }
+    public (long Epoch, long Sequence, bool Fresh, ReceiveSnapshot Snapshot) CaptureScheduled()
+    { lock (_sync) return (_connectionEpoch, _scheduledSequence, HasCurrentScheduledData, ScheduledSnapshot); }
+    public event Action? ScheduledChanged;
+    // Keep ordinary display retention, but never reuse it as trial evidence after reconnect.
+    public void BeginConnection()
+    {
+        lock (_sync) { _connectionEpoch++; _scheduledSequence++; _scheduledData = default; _scheduledSignals = default; }
+        ScheduledChanged?.Invoke();
+    }
 
     /// <summary>設備と信号の定時情報がどちらも5秒未満の受信間隔か取得する。</summary>
     public bool HasRecentScheduledData
@@ -67,15 +83,20 @@ public sealed class ReceiveState
             snapshot = CreateSnapshot();
         }
         Changed?.Invoke(snapshot);
+        BeginConnection();
     }
 
     /// <summary>欠落とnullを保持扱いにして、トップレベルの値を更新する。</summary>
-    public void AcceptData(JsonElement payload)
+    public void AcceptData(JsonElement payload) => AcceptData(payload, null);
+    public void AcceptData(JsonElement payload, long? expectedEpoch)
     {
         if (payload.ValueKind != JsonValueKind.Object) return;
         ReceiveSnapshot snapshot;
         lock (_sync)
         {
+            if (expectedEpoch.HasValue && expectedEpoch.Value != _connectionEpoch) return;
+            _scheduledData = payload.Clone();
+            _scheduledSequence++;
             foreach (var property in payload.EnumerateObject())
             {
                 if (property.Value.ValueKind != JsonValueKind.Null)
@@ -86,21 +107,27 @@ public sealed class ReceiveState
             snapshot = CreateSnapshot();
         }
         Changed?.Invoke(snapshot);
+        ScheduledChanged?.Invoke();
     }
 
     /// <summary>信号一覧を配列単位で置換する。トップレベルnullは無視する。</summary>
-    public void AcceptSignals(JsonElement payload)
+    public void AcceptSignals(JsonElement payload) => AcceptSignals(payload, null);
+    public void AcceptSignals(JsonElement payload, long? expectedEpoch)
     {
         if (payload.ValueKind != JsonValueKind.Array) return;
         ReceiveSnapshot snapshot;
         lock (_sync)
         {
+            if (expectedEpoch.HasValue && expectedEpoch.Value != _connectionEpoch) return;
             _signals = payload.Clone();
+            _scheduledSignals = payload.Clone();
+            _scheduledSequence++;
             _signalCount++;
             _lastSignalReceiveTimestamp = Stopwatch.GetTimestamp();
             snapshot = CreateSnapshot();
         }
         Changed?.Invoke(snapshot);
+        ScheduledChanged?.Invoke();
     }
 
     /// <summary>操作応答の一設備だけを統合し、同じ配列の他設備を保持する。</summary>

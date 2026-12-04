@@ -263,8 +263,8 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void UpdateConnectionLight()
         {
             if (closing || closed || !IsServerMode || controller == null) return;
-            if (!client.IsConnected && trialSimulation == null) controller.ResetOriginPresentation();
-            bool healthy = trialSimulation != null || (client.IsConnected && client.State.HasRecentScheduledData);
+            if (!client.IsConnected) controller.ResetOriginPresentation();
+            bool healthy = client.IsConnected && client.State.HasRecentScheduledData;
             if (displayedConnectionHealthy == healthy) return;
             controller.UpdateConnection(healthy);
             displayedConnectionHealthy = healthy;
@@ -295,7 +295,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void OperatePanel(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left && e.ChangedButton != MouseButton.Right) return;
-            if (closing || pressedLayer != null || document == null || trialSimulation != null || TrialRunning) return;
+            if (closing || pressedLayer != null || document == null || TrialRunning) return;
             var layer = image.HitTestLayer(e.GetPosition(image));
             if (layer == null) return;
             layers.SelectedItem = layer;
@@ -368,7 +368,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>現在のSVGに対応するデバッグ画面を一つだけ開く。</summary>
         private void OpenDebugWindow()
         {
-            if (TrialRunning || trialSimulation != null) return;
+            if (TrialRunning) return;
             if (debugWindow != null) { debugWindow.Activate(); return; }
             debugWindow = new SvgTestWindow(currentPath, client) { Owner = this };
             debugWindow.Closed += (_, _) => debugWindow = null;
@@ -696,7 +696,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 layers.ItemsSource = document.Layers;
                 layers.SelectedIndex = document.Layers.Count > 1 ? 1 : 0;
                 messages.Text = string.Join(Environment.NewLine, document.Messages.Concat(controller.Messages));
-                if (IsServerMode) ApplySnapshot(trialSimulation?.Snapshot ?? client.State.Snapshot, false);
+                if (IsServerMode) ApplySnapshot(client.State.Snapshot, false);
                 if (NumberWindowCharacterPatterns.DefaultLoadError != null)
                     messages.AppendText(Environment.NewLine + "文字パターンは組込値を使用。" + NumberWindowCharacterPatterns.DefaultLoadError.Message);
                 Title = WindowTitle.Create((debugMode ? "SVGデバッグ - " : "") + GetPanelName(path));
