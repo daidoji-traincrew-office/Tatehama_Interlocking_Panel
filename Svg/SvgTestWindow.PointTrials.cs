@@ -31,18 +31,26 @@ public sealed partial class SvgTestWindow
         EndPan();
         OpenPointTrialWindow();
     }
-    private void OpenPointTrialWindow(Func<Window, string?>? selectFile = null)
+    private void OpenPointTrialWindow(Func<Window, string?>? selectFile = null, Func<Window, string?>? selectMaster = null)
     {
         if (trialWindow != null) { trialWindow.Activate(); return; }
         var panel = document != null ? new ConnectedPanel(this) : null;
-        trialWindow = new PointTrialWindow(panel, selectFile) { Owner = this };
+        trialWindow = new PointTrialWindow(panel, selectFile, selectMaster) { Owner = this };
         trialWindow.Closed += (_, _) => { panel?.Dispose(); trialWindow = null; };
         trialWindow.Show();
     }
     private void RefreshTrialPanel() => ApplySnapshot(client.State.Snapshot, false);
-    private sealed class ConnectedPanel : ITrialPanel, ITrialTablePanel, IDisposable
+    private sealed class ConnectedPanel : ITrialPanel, ITrialTablePanel, ITrialMasterPanel, IDisposable
     {
         private readonly SvgTestWindow owner;
+        private TrialMaster? master;
+        private long masterEpoch;
+        public void SetMaster(TrialMaster? value)
+        {
+            long epoch = owner.client.State.CaptureScheduled().Epoch;
+            if (value != null && masterEpoch != epoch) throw new System.IO.InvalidDataException("対応マスターの読込中に接続世代が変わりました。読み直してください");
+            master = value; masterEpoch = epoch;
+        }
         private ReceiveClient.TrialSession? session;
         private string station = "";
         private readonly Dictionary<string, PanelOperation> releases = new();
@@ -51,17 +59,25 @@ public sealed partial class SvgTestWindow
         {
             this.station = station;
             owner.RefreshTrialPanel();
-            var result = TrialTableResolver.Resolve(table, station, Current, owner.controller.GetTrialCatalog(owner.client.State.Snapshot));
+            if (master != null && masterEpoch != Current.Epoch)
+                return new(null, new[] { new TrialInputError(1, 0, "接続世代が変わりました。対応マスターと接続先を再確認して読み直してください") });
+            var result = TrialTableResolver.Resolve(table, station, Current, owner.controller.GetTrialCatalog(owner.client.State.Snapshot), master);
             if (result.Source != null)
             {
-                var validationErrors = result.Source.Rows.SelectMany(row => row.Routes.Select(route => (row, route)))
-                    .Select(pair => (pair.row, Error: Validate(pair.route))).Where(pair => pair.Error != null)
-                    .Select(pair => new TrialInputError(pair.row.SourceRow, 0, pair.Error!)).ToArray();
-                if (validationErrors.Length > 0) result = new(null, validationErrors);
+                var checkedRows = result.Source.Rows.Select(row =>
+                {
+                    if (row.PreflightError != null) return row;
+                    var failures = row.Routes.Select(route => (route, Error: Validate(route))).Where(p => p.Error != null)
+                        .Select(p => $"{row.Station} / No {row.Number} / 進路枠{p.route.SourcePosition + 1} {p.route.Name}：{p.Error}").ToArray();
+                    return failures.Length == 0 ? row : row with { PreflightError = string.Join(" / ", failures) };
+                }).ToArray();
+                var validationErrors = checkedRows.Where(r => r.PreflightError != null && !result.Errors.Any(e => e.Row == r.SourceRow))
+                    .Select(r => new TrialInputError(r.SourceRow, 0, r.PreflightError!)).ToArray();
+                result = new(checkedRows.Any(r => r.PreflightError == null) ? new ResolvedTrialSource(checkedRows) : null, result.Errors.Concat(validationErrors).ToArray());
             }
             destinationLayers.Clear();
             if (result.Source != null)
-                foreach (var route in result.Source.Rows.SelectMany(r => r.Routes).Where(r => r.Destination != null))
+                foreach (var route in result.Source.Rows.Where(r => r.PreflightError == null).SelectMany(r => r.Routes).Where(r => r.Destination != null))
                     destinationLayers[route.Destination!] = route.DestinationLayer!;
             return result;
         }
@@ -180,19 +196,22 @@ public sealed partial class SvgTestWindow
                 var layer = Layer(key.Layer);
                 if (layer == null) continue;
                 var targets = owner.document.GetOperations(layer).Where(p => p.Label == key.Part).ToArray();
-                if (targets.Length != 1 || targets[0].Drawing == null) continue;
-                var target = targets[0];
+                if (targets.Length == 0 || targets.Any(t => t.Drawing == null)) continue;
+                // A single equipment layer may contain several TrackLight strokes. Capture all of them.
+                var drawing = new DrawingGroup();
+                foreach (var part in targets) drawing.Children.Add(part.Drawing);
                 bool visible = true;
-                for (var parent = target; parent != null; parent = parent.Parent) visible &= parent.Visible && parent.InitialOpacity > 0;
+                foreach (var target in targets)
+                    for (var parent = target; parent != null; parent = parent.Parent) visible &= parent.Visible && parent.InitialOpacity > 0;
                 if (!visible) continue;
-                var bounds = target.Drawing.Bounds;
+                var bounds = drawing.Bounds;
                 if (bounds.IsEmpty || bounds.Width <= 0 || bounds.Height <= 0) continue;
                 var visual = new DrawingVisual();
                 using (var context = visual.RenderOpen())
                 {
                     context.PushTransform(new ScaleTransform(64 / bounds.Width, 64 / bounds.Height));
                     context.PushTransform(new TranslateTransform(-bounds.X, -bounds.Y));
-                    context.DrawDrawing(target.Drawing);
+                    context.DrawDrawing(drawing);
                     context.Pop(); context.Pop();
                 }
                 var bitmap = new RenderTargetBitmap(64, 64, 96, 96, PixelFormats.Pbgra32);

@@ -78,10 +78,13 @@ public class PastedTrialTableTests
     [InlineData("TH999\t1\tTH999_1R\tTH999_1R\t\t21R", "複数進路")]
     [InlineData("TH999\t1\tTH999_1R\t\t\t", "ラインライト・信号表示灯")]
     [InlineData("TH999\t1\tTH999_9R\t\t\t21R", "正式")]
-    public void UnresolvedRowsBlockWholeStation(string input, string reason)
+    public void UnresolvedRowsRemainRecordedWithoutBlockingResolvedRows(string input, string reason)
     {
         var resolved = Resolve(Input + "\n" + input);
-        Assert.Null(resolved.Source);
+        Assert.NotNull(resolved.Source);
+        Assert.Equal(2, resolved.Source.Rows.Count);
+        Assert.Null(resolved.Source.Rows[0].PreflightError);
+        Assert.NotNull(resolved.Source.Rows[1].PreflightError);
         Assert.Contains(resolved.Errors, e => e.Row == 2 && e.Reason.Contains(reason));
     }
     [Fact]

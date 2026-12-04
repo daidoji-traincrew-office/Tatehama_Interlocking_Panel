@@ -15,4 +15,8 @@
 <g inkscape:groupmode="layer" inkscape:label="TH999_2T_W22R" id="TH999_2T_W22R"><rect x="310" y="280" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
 <text x="310" y="325" fill="white" font-size="16">合成進路 2R / 軌道 2T</text>
 <g inkscape:groupmode="layer" inkscape:label="TH999_CABLE-FAILURE" id="TH999_CABLE-FAILURE"><circle cx="710" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
-<text x="675" y="165" fill="white" font-size="16">断芯</text><text x="550" y="250" fill="white" font-size="16">取消</text></svg>
+<text x="675" y="165" fill="white" font-size="16">断芯</text><text x="550" y="250" fill="white" font-size="16">取消</text><g inkscape:groupmode="layer" inkscape:label="TH999_SIGNAL_1" id="S1"><circle cx="180" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_SIGNAL_2" id="S2"><circle cx="420" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_1T" id="T1"><rect x="70" y="350" width="80" height="14" fill="#333" inkscape:label="TrackLight"/><rect x="160" y="350" width="80" height="14" fill="#333" inkscape:label="TrackLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_2T" id="T2"><rect x="310" y="350" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
+</svg>

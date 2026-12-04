@@ -33,6 +33,7 @@ public sealed class TrialRunner
                 {
                     Add(row, "未実行", "中止または復旧未確認により停止"); continue;
                 }
+                if (row.PreflightError != null) { Add(row, "未実行", "事前検証：" + row.PreflightError); continue; }
                 if (row.Routes.Count == 0) { Add(row, "対象なし", "進路欄は空欄または「なし」"); continue; }
                 var result = await RunRowAsync(row, judge, cancel);
                 results.AddRange(result.Results);
@@ -77,7 +78,7 @@ public sealed class TrialRunner
                 {
                     if (previous.Get("Routes", route.Name, "IsRouteSecured") == "0" && frame.Get("Routes", route.Name, "IsRouteSecured") == "1") secured.Add(route.Name);
                     foreach (var evidence in route.Evidence)
-                        if (previous.Get(evidence.Field) != evidence.After && frame.Get(evidence.Field) == evidence.After) seen.Add(evidence.Field);
+                        if (!evidence.Matches(previous.Get(evidence.Field)) && evidence.Matches(frame.Get(evidence.Field))) seen.Add(evidence.Field);
                 }
             }
         }
@@ -89,12 +90,14 @@ public sealed class TrialRunner
             var visuals = row.Routes.SelectMany(r => r.Lights.Concat(r.Tracks)).Distinct().ToArray();
             var before = await panel.CaptureAsync(visuals, cancel);
             if (visuals.Any(v => !before.ContainsKey(v))) throw new TrialFailure("対象SVG部品が存在しないか描画不能");
+            // The first operation can produce a later route's independent evidence too.
+            // Start observing every target together, while ownership remains per attempted operation.
+            lock (gate) foreach (var target in row.Routes) active.Add(target.Name);
             foreach (var route in row.Routes)
             {
                 EnsureSession();
                 cancel.ThrowIfCancellationRequested();
                 Progress?.Invoke($"行 {row.SourceRow} / No {row.Number}：{route.Name} を指定");
-                lock (gate) active.Add(route.Name);
                 owned.Add(route); // Even a failed response can mean the operation was applied.
                 using var operationLimit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
                 operationLimit.CancelAfter(TimeSpan.FromSeconds(10));
@@ -118,7 +121,7 @@ public sealed class TrialRunner
                 await ReleaseSecuredAsync(waitLimit.Token);
                 if (clock.Now >= deadline) throw new TrialFailure("15秒タイムアウト：対象進路のデータ変化を確認できない");
                 bool complete;
-                lock (gate) complete = row.Routes.All(r => r.RequiredStates.All(s => latest.Get(s.Key) == s.Value) && r.Evidence.Any(e => seen.Contains(e.Field) && latest.Get(e.Field) == e.After));
+                lock (gate) complete = row.Routes.All(r => r.RequiredStates.All(s => latest.Get(s.Key) == s.Value) && r.Evidence.Any(e => seen.Contains(e.Field) && e.Matches(latest.Get(e.Field))));
                 if (complete) break;
                 await clock.DelayAsync(waitLimit.Token);
             }
@@ -127,8 +130,8 @@ public sealed class TrialRunner
             var after = await panel.CaptureAsync(visuals, cancel);
             EnsureSession(); EnsureEvidence();
             if (visuals.Any(v => !after.ContainsKey(v))) throw new TrialFailure("対象SVG部品の描画を確認できない");
-            lightChanged = row.Routes.SelectMany(r => r.Lights).Any(Changed);
-            trackChanged = row.Routes.SelectMany(r => r.Tracks).Any(Changed);
+            lightChanged = row.Routes.All(r => r.Lights.Any(Changed) && (r.RequiredLights.Count == 0 || r.RequiredLights.Any(Changed)));
+            trackChanged = row.Routes.All(r => r.Tracks.Any(Changed));
             if (lightChanged != true || trackChanged != true) throw new TrialFailure("SVG差分異常：対象の表示灯と軌道回路の両方に変化が必要");
             Progress?.Invoke($"行 {row.SourceRow}：通常盤を確認して目視OK / NG");
             // Keep monitoring connection, cancellation and held-button release during human inspection.
@@ -194,13 +197,14 @@ public sealed class TrialRunner
             && frame.Get("Routes", r.Name, "IsRouteSecured") == "0"
             && (r.Destination == null || frame.Get("PhysicalButtons", r.Destination, "IsRaised") == "0")
             // Returning levers does not command switches back to their previous position.
+            && r.RestoreStates.All(s => frame.Get(s.Key) == s.Value)
             && r.Evidence.Where(e => e.Field.Collection == "TrackCircuits" && e.Field.Property == "Lock")
                 .All(e => frame.Get(e.Field) == initial.Get(e.Field));
 
         void EnsureEvidence()
         {
             lock (gate)
-                if (!row.Routes.All(r => r.RequiredStates.All(s => panel.Current.Get(s.Key) == s.Value) && r.Evidence.Any(e => seen.Contains(e.Field) && panel.Current.Get(e.Field) == e.After)))
+                if (!row.Routes.All(r => r.RequiredStates.All(s => panel.Current.Get(s.Key) == s.Value) && r.Evidence.Any(e => seen.Contains(e.Field) && e.Matches(panel.Current.Get(e.Field)))))
                     throw new TrialFailure("対象データが期待状態から変化：SVG・目視判定を中断");
         }
 

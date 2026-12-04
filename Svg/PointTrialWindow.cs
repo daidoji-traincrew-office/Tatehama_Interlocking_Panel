@@ -22,10 +22,12 @@ public sealed class PointTrialWindow : Window
     private readonly TextBox reason = new() { MinWidth = 200, Margin = new Thickness(5), ToolTip = "NG理由" };
     private readonly DataGrid results = new() { IsReadOnly = true, AutoGenerateColumns = true, CanUserAddRows = false };
     private readonly Button load = new() { Content = "TSVファイルを選択", Margin = new Thickness(5) };
+    private readonly Button loadMaster = new() { Content = "対応マスターのフォルダを選択", Margin = new Thickness(5) };
+    private readonly TextBlock masterName = new() { Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock fileName = new() { Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap };
     private readonly LocalTsvInput input = new();
     private CancellationTokenSource? loading;
-    private bool closed;
+    private bool closed, masterInputFailed;
     public bool IsLoading => loading != null;
     private readonly TextBox errors = new() { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 110,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(8) };
@@ -36,19 +38,19 @@ public sealed class PointTrialWindow : Window
     private TaskCompletionSource<TrialVisualDecision>? judgment;
     private Task? run;
     public bool IsRunning => run is { IsCompleted: false };
-    public PointTrialWindow(ITrialPanel? panel, Func<Window, string?>? selectFile = null)
+    public PointTrialWindow(ITrialPanel? panel, Func<Window, string?>? selectFile = null, Func<Window, string?>? selectMaster = null)
     {
         Title = "ポイント試験（結果は画面表示のみ）"; Width = 900; Height = 720;
         var root = new DockPanel();
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top);
         header.Children.Add(new TextBlock { Text = "通常盤の表示を確認してください。中止時も試験で変更した設備を復旧します。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
         header.Children.Add(new TextBlock { Text = "Sheetsの「ポイント試験順序」をローカルTSVに保存して選択してください。読込・検証だけでは送信しません。開始ボタンで試験します。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
-        header.Children.Add(fileName); header.Children.Add(errors); header.Children.Add(progress);
+        header.Children.Add(fileName); header.Children.Add(masterName); header.Children.Add(errors); header.Children.Add(progress);
         var buttons = new WrapPanel();
-        foreach (var control in new UIElement[] { load, station, start, stop, ok, ng, reason }) buttons.Children.Add(control);
+        foreach (var control in new UIElement[] { load, loadMaster, station, start, stop, ok, ng, reason }) buttons.Children.Add(control);
         header.Children.Add(buttons); root.Children.Add(header); root.Children.Add(results); Content = root;
         start.IsEnabled = false;
-        load.IsEnabled = panel is ITrialTablePanel;
+        load.IsEnabled = panel is ITrialTablePanel; loadMaster.IsEnabled = panel is ITrialMasterPanel;
         progress.Text = "TSVファイルを選択してください。開始すると通常盤の現在の接続先へ操作を送信します。";
         selectFile ??= owner =>
         {
@@ -58,9 +60,9 @@ public sealed class PointTrialWindow : Window
         load.Click += async (_, _) =>
         {
             if (IsRunning || IsLoading) return;
-            input.Clear(); table = null; source = null; start.IsEnabled = false; station.ItemsSource = null;
+            masterInputFailed = false; input.Clear(); table = null; source = null; start.IsEnabled = false; station.ItemsSource = null;
             fileName.Text = ""; errors.Text = "";
-            load.IsEnabled = station.IsEnabled = false;
+            load.IsEnabled = loadMaster.IsEnabled = station.IsEnabled = false;
             loading = new CancellationTokenSource();
             try
             {
@@ -79,29 +81,55 @@ public sealed class PointTrialWindow : Window
             catch (OperationCanceledException) { progress.Text = "読込を中止しました。試験定義は未読込です。"; }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
             { errors.Text = "TSVを読み込めません：" + e.Message; progress.Text = "試験定義は未読込です。"; }
-            finally { loading.Dispose(); loading = null; if (!closed) load.IsEnabled = station.IsEnabled = true; }
+            finally { loading.Dispose(); loading = null; if (!closed) load.IsEnabled = loadMaster.IsEnabled = station.IsEnabled = true; }
+        };
+        selectMaster ??= owner =>
+        {
+            var dialog = new OpenFolderDialog { Title = "進路.csv・信号リスト.csv・RendoTableを含むローカルDataフォルダ" };
+            return dialog.ShowDialog(owner) == true ? dialog.FolderName : null;
+        };
+        loadMaster.Click += async (_, _) =>
+        {
+            if (IsRunning || IsLoading || panel is not ITrialMasterPanel target) return;
+            masterInputFailed = true; target.SetMaster(null); source = null; start.IsEnabled = false; masterName.Text = "";
+            load.IsEnabled = loadMaster.IsEnabled = station.IsEnabled = false;
+            loading = new CancellationTokenSource();
+            try
+            {
+                string? directory = selectMaster(this);
+                if (directory == null) { progress.Text = "対応マスターの選択をキャンセルしました。再検証が必要です。"; return; }
+                var definition = await TrialMaster.LoadAsync(directory, loading.Token);
+                if (closed) return;
+                target.SetMaster(definition); masterInputFailed = false;
+                masterName.Text = $"対応マスター：{Path.GetFileName(directory)} / {definition.Routes.Count}進路（接続先の配備版は別途確認してください）";
+                ValidateSelection();
+            }
+            catch (OperationCanceledException) { progress.Text = "対応マスターの読込を中止しました。"; }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException)
+            { errors.Text = "対応マスターを読み込めません：" + e.Message; }
+            finally { loading.Dispose(); loading = null; if (!closed) load.IsEnabled = loadMaster.IsEnabled = station.IsEnabled = true; }
         };
         station.SelectionChanged += (_, _) => ValidateSelection();
         bool ValidateSelection()
         {
             source = null; start.IsEnabled = false;
-            if (table?.IsValid != true || panel is not ITrialTablePanel resolver || station.SelectedItem is not string selected) return false;
+            if (masterInputFailed || table?.IsValid != true || panel is not ITrialTablePanel resolver || station.SelectedItem is not string selected) return false;
             var resolved = resolver.Resolve(table, selected);
             errors.Text = string.Join(Environment.NewLine, resolved.Errors);
             source = resolved.Source;
             start.IsEnabled = source != null && !IsRunning;
             progress.Text = $"TSV {table.Rows.Count}行 / {table.Rows.Select(r => r.Station).Distinct().Count()}駅。選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
-                (source == null ? "設備対応を確定できないため開始できません。" : "検証済み。開始ボタンで操作を送信します。");
+                (source == null ? "設備対応を確定できないため開始できません。" : $"実行可能 {source.Rows.Count(r => r.PreflightError == null)}行／未実行として記録 {source.Rows.Count(r => r.PreflightError != null)}行。開始ボタンで操作を送信します。");
             return source != null;
         }
         start.Click += async (_, _) =>
         {
             if (panel == null || IsRunning || IsLoading || !ValidateSelection() || source == null || station.SelectedItem is not string selectedStation) return;
             cancel = new CancellationTokenSource();
-            start.IsEnabled = load.IsEnabled = station.IsEnabled = false; stop.IsEnabled = true; results.ItemsSource = null;
+            start.IsEnabled = load.IsEnabled = loadMaster.IsEnabled = station.IsEnabled = false; stop.IsEnabled = true; results.ItemsSource = null;
             run = Run(panel, source, selectedStation, cancel.Token);
             await run;
-            stop.IsEnabled = false; load.IsEnabled = station.IsEnabled = true; start.IsEnabled = false; source = null;
+            stop.IsEnabled = false; load.IsEnabled = loadMaster.IsEnabled = station.IsEnabled = true; start.IsEnabled = false; source = null;
             cancel.Dispose(); cancel = null;
         };
         stop.Click += (_, _) => cancel?.Cancel();
