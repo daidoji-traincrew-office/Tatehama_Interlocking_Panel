@@ -118,6 +118,8 @@ jobs:
           path: ${{ env.ZIP_FILE_BASE }}.zip
 
   release:
+    # この確認ブランチはartifactで検証し、自動プレリリースを作成しない。
+    if: github.ref != 'refs/heads/codex/station-point-trial'
     runs-on: ubuntu-latest
     needs: [calc_version, build]
     permissions:
