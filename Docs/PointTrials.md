@@ -51,6 +51,6 @@ dotnet test Tests/Communication.Tests.csproj
 dotnet run --project Tests/PointTrialSmoke/PointTrialSmoke.csproj -- Tests/Fixtures/PointTrial.svg
 ```
 
-通信・進行の試験とWindows用smokeはメモリ内のTestServer / 合成入力を使い、実サーバーの設備操作はしない。Windows用smokeは通常盤の既存接続経路、実SVG loader/controller、試験窓の貼付・検証・編集による無効化・開始/OK/NGと復旧を通す。OSマウス入力は生成しないため、3秒静止・キャプチャ・パンの体感は実機で別途確認する。
+通信・進行の試験とWindows用smokeはメモリ内のTestServer / 合成入力を使い、実サーバーの設備操作はしない。Windows用smokeは通常盤の既存接続経路、実SVG loader/controller、試験窓の貼付・検証・編集による無効化・開始/OK/NGと復旧を通す。音声要求は記録し、CIでのネイティブ音声出力は行わない。OSマウス入力は生成しないため、3秒静止・キャプチャ・パンの体感は実機で別途確認する。
 
 現物の入力・設備対応、共有設備の個別証拠、Windows実機での操作と配布ビルドは引き続き確認が必要。同一行で物理てこ・着点・観測フィールドを共有するケースや未対応の灯室は、根拠不明として合格させない。
