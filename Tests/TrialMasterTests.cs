@@ -56,7 +56,7 @@ public class TrialMasterTests
         Assert.Equal("1", route.RestoreStates[new("Signals","S1","Phase")]);
     }
     [Fact]
-    public void MultipleRoutesKeepSparseOrderAndOnlyTheirOwnPointAndSignalAssignments()
+    public void MultipleRoutesKeepSparseOrderAndRowWideExpectedPoints()
     {
         var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_2R\tなし\tTH999_1R\t21R"), "TH999", Frame, Catalog, Master);
         Assert.Empty(result.Errors);
@@ -64,13 +64,14 @@ public class TrialMasterTests
         Assert.Equal(new[] {"TH999_2R","TH999_1R"}, routes.Select(r=>r.Name));
         Assert.Equal(new[] {0,2}, routes.Select(r=>r.SourcePosition));
         Assert.Contains(new TrialField("Points","TH999_W21","State"), routes[0].RequiredStates.Keys);
-        Assert.DoesNotContain(new TrialField("Points","TH999_W21","State"), routes[1].RequiredStates.Keys);
+        Assert.Contains(new TrialField("Points","TH999_W21","State"), routes[1].RequiredStates.Keys);
+        Assert.Empty(routes[1].RequiredLights);
     }
     [Fact]
     public void MissingProcedureNamesEveryRouteSlotRatherThanGuessingAssignments()
     {
         var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\t\tTH999_2R\t21R"), "TH999", Frame, Catalog);
-        Assert.Null(result.Source);
+        Assert.Empty(result.Source!.Rows.SelectMany(r => r.Routes));
         Assert.Contains(result.Errors,e=>e.Column==3 && e.Reason.Contains("TH999_1R"));
         Assert.Contains(result.Errors,e=>e.Column==5 && e.Reason.Contains("TH999_2R"));
     }
@@ -83,11 +84,12 @@ public class TrialMasterTests
         Assert.All(master.Routes,r=>Assert.Empty(r.Signals));
     }
     [Fact]
-    public void ConflictingStagePointsBlockTheWholeRowWithoutChangingOrderOrDroppingSiblings()
+    public void ConflictingPointRouteIsSkippedWhileIndependentSiblingRemains()
     {
         var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t21N"), "TH999", Frame, Catalog, Master);
-        Assert.Null(result.Source);
-        Assert.Contains(result.Errors,e=>e.Column==4 && e.Reason.Contains("時点別"));
+        Assert.Equal("TH999_1R", Assert.Single(result.Source!.Rows.Single().Routes).Name);
+        Assert.Equal("TH999_2R", Assert.Single(result.Source.Rows.Single().Skipped).Route);
+        Assert.Contains(result.Errors,e=>e.Column==4 && e.Reason.Contains("全操作後"));
     }
     [Fact]
     public void SharedTrackDoesNotReplaceExclusiveSignalEvidence()
@@ -97,7 +99,7 @@ public class TrialMasterTests
         Assert.Empty(result.Errors);
         Assert.All(result.Source!.Rows.Single().Routes,r=>Assert.All(r.Evidence,e=>Assert.Equal("Signals", e.Field.Collection)));
         var shared = master with { Routes=master.Routes.Select(r=>r with { Signals=new[]{"S1"} }).ToArray() };
-        Assert.Null(TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t"),"TH999",Frame,Catalog,shared).Source);
+        Assert.Empty(TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t"),"TH999",Frame,Catalog,shared).Source!.Rows.SelectMany(r => r.Routes));
     }
     [Fact]
     public void ComplexPointExpressionIsNotFlattenedAndDuplicateMasterRoutesAreNotChosen()
@@ -105,6 +107,82 @@ public class TrialMasterTests
         var complex = TrialMaster.Parse(RouteCsv,Signals(("S1","TH999_1R")),new Dictionary<string,string>{["TH999"]=Table.Replace("1R,(A),", "1R,(A),21 又は (22)")});
         Assert.Contains("条件式",complex.Routes[0].Error);
         var duplicate = Master with {Routes=Master.Routes.Concat(Master.Routes).ToArray()};
-        Assert.Null(TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_1R\t\t\t"),"TH999",Frame,Catalog,duplicate).Source);
+        Assert.Empty(TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_1R\t\t\t"),"TH999",Frame,Catalog,duplicate).Source!.Rows.SelectMany(r => r.Routes));
     }
+    [Fact]
+    public void NoLeverTargetUsesExplicitPrecedingSourceWithoutInventingRoutesReceipt()
+    {
+        const string pairs = "総括制御元,総括制御先,てこ条件(方向の場合),総括種類\nTH999_1R,TH999_2R,,てこナシ";
+        var master = TrialMaster.Parse(RouteCsv, Signals(("S1","TH999_1R"),("S2","TH999_2R")), new Dictionary<string,string>{["TH999"]=Table}, pairs);
+        var values = Frame.Values.Where(p => p.Key.Collection != "Routes" || p.Key.Name != "TH999_2R").ToDictionary();
+        var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t21R"),"TH999",Frame with { Values=values },Catalog,master);
+        Assert.Empty(result.Errors);
+        var routes=result.Source!.Rows.Single().Routes;
+        Assert.Equal(2,routes.Count);
+        Assert.All(routes,r=>Assert.Equal("TH999_1R",r.OperationRoute));
+        Assert.All(routes,r=>Assert.Equal("L1",r.Lever));
+        var reversed=TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_2R\tTH999_1R\t\t21R"),"TH999",Frame with {Values=values},Catalog,master);
+        Assert.Contains(reversed.Source!.Rows.Single().Skipped,s=>s.Route=="TH999_2R" && s.Reason.Contains("先行枠"));
+    }
+    [Fact]
+    public void InseparableGroupIncludesChildPointEvenWhenItsDisplayIsUnavailable()
+    {
+        var master = Master with { CentralPairs = new[] { new TrialCentralPair("TH999_1R", "TH999_2R") } };
+        var catalog = Catalog with { Lights = Array.Empty<TrialPointLight>() };
+        var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t"), "TH999", Frame, catalog, master);
+        var route = Assert.Single(result.Source!.Rows.Single().Routes);
+        Assert.Equal("TH999_1R", route.Name);
+        Assert.Equal("1", route.RequiredStates[new("Points", "TH999_W21", "State")]);
+        Assert.Single(result.Source.Rows.Single().Skipped);
+        var conflict = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t21N"), "TH999", Frame, catalog, master);
+        Assert.Empty(conflict.Source!.Rows.Single().Routes);
+    }
+
+    [Fact]
+    public void SharedSourceSignalRequiresFormalPairAndExclusiveTargetSignal()
+    {
+        const string pairs = "総括制御元,総括制御先,てこ条件(方向の場合),総括種類\nTH999_1R,TH999_2R,,てこナシ";
+        var master = TrialMaster.Parse(RouteCsv,Signals(("S1","TH999_1R,TH999_OTHER"),("S2","TH999_2R")),new Dictionary<string,string>{["TH999"]=Table},pairs);
+        var result=TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t21R"),"TH999",Frame,Catalog,master);
+        Assert.Empty(result.Errors);
+        var source=result.Source!.Rows.Single().Routes[0];
+        Assert.Equal("S1",source.Evidence.Single().Field.Name);
+        Assert.Equal("S2",source.Corroboration.Single().Field.Name);
+        var noPair=master with {CentralPairs=Array.Empty<TrialCentralPair>()};
+        Assert.Contains(TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t7\tTH999_1R\tTH999_2R\t\t21R"),"TH999",Frame,Catalog,noPair).Source!.Rows.Single().Skipped,s=>s.Route=="TH999_1R");
+    }
+    [Fact]
+    public void RemoteStationUsesFormalOperationBindingAndMissingStationIsExcluded()
+    {
+        var table=PastedTrialTable.Parse("TH999\t1\tTH999_1R\t\t\t");
+        var remote=Catalog with {PhysicalStation="TH998"};
+        Assert.Single(TrialTableResolver.Resolve(table,"TH999",Frame,remote,Master).Source!.Rows.Single().Routes);
+        var absent=remote with {Origins=Array.Empty<TrialOrigin>()};
+        Assert.Equal("対象外",TrialTableResolver.Resolve(table,"TH999",Frame,absent,Master).Source!.Rows.Single().Skipped.Single().Outcome);
+    }
+
+    [Fact]
+    public void UnlistedMasterPointIsAdditionalObservationNotAnInventedCommand()
+    {
+        var result=TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_2R\t\t\t"),"TH999",Frame,Catalog,Master);
+        Assert.Empty(result.Errors);
+        var route=Assert.Single(result.Source!.Rows.Single().Routes);
+        Assert.Equal("1",route.RequiredStates[new("Points","TH999_W21","State")]);
+        Assert.Equal("L2",route.Lever);
+        Assert.Single(route.RequiredLights);
+    }
+
+    [Fact]
+    public void PointRouteUsesItsPointLampWithFormalSignalDataWithoutRequiringAnotherLamp()
+    {
+        var catalog=Catalog with { Signals=Array.Empty<TrialSignalLight>() };
+        var result=TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_2R\t\t\t21R"),"TH999",Frame,catalog,Master);
+        Assert.Empty(result.Errors);
+        var route=Assert.Single(result.Source!.Rows.Single().Routes);
+        Assert.Equal("S2",route.Evidence.Single().Field.Name);
+        Assert.Equal("W21R",route.Lights.Single().Layer);
+        var noPoint=TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_1R\t\t\t"),"TH999",Frame,catalog,Master);
+        Assert.Empty(noPoint.Source!.Rows.Single().Routes);
+    }
+
 }

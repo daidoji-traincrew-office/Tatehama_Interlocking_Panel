@@ -142,6 +142,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                     continue;
                 }
                 var window = new SvgTestWindow(path, client, false) { Owner = this, Tag = path };
+                window.ConfigureTrialGroup(number, () => opened.ToArray());
                 opened.Add(window);
                 window.Closed += (_, _) =>
                 {

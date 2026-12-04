@@ -27,7 +27,26 @@ internal static class Program
         int result = 1;
         var app = new Application();
         var client = new ReceiveClient();
-        var panel = new SvgTestWindow(Path.GetFullPath(args[0]), client, debugMode: false);
+        string splitDirectory = Path.Combine(Path.GetTempPath(), "point-trial-views-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(splitDirectory);
+        string operationSvg = Path.Combine(splitDirectory, "TH999_Test-operation.svg"), displaySvg = Path.Combine(splitDirectory, "TH999_Test-display.svg");
+        var original = System.Xml.Linq.XDocument.Load(Path.GetFullPath(args[0]));
+        System.Xml.Linq.XNamespace inkscape = "http://www.inkscape.org/namespaces/inkscape";
+        foreach (bool display in new[] { false, true })
+        {
+            var copy = new System.Xml.Linq.XDocument(original);
+            foreach (var layer in copy.Root!.Elements().Where(e => e.Attribute(inkscape + "groupmode")?.Value == "layer").ToArray())
+            {
+                bool track = layer.Descendants().Any(e => e.Attribute(inkscape + "label")?.Value == "TrackLight");
+                if (display != track) layer.Remove();
+            }
+            copy.Save(display ? displaySvg : operationSvg);
+        }
+        var panel = new SvgTestWindow(operationSvg, client, debugMode: false);
+        var displayPanel = new SvgTestWindow(displaySvg, client, debugMode: false);
+        var peers = new List<SvgTestWindow> { panel, displayPanel };
+        panel.ConfigureTrialGroup("TH999", () => peers.ToArray());
+        displayPanel.ConfigureTrialGroup("TH999", () => peers.ToArray());
         string inputPath = Path.Combine(Path.GetTempPath(), "point-trial-smoke-" + Guid.NewGuid().ToString("N") + ".tsv");
         string? selectedPath = inputPath;
         string masterPath = inputPath + ".master";
@@ -41,6 +60,8 @@ internal static class Program
         {
             try
             {
+                displayPanel.Show();
+                await Until(() => Field(displayPanel, "document") != null);
                 using var server = new TestServer(new WebHostBuilder().ConfigureServices(s =>
                 { s.AddRouting(); s.AddSignalR(); s.AddSingleton<TrialSimulation>(); }).Configure(a =>
                 { a.UseRouting(); a.UseEndpoints(e => e.MapHub<FixtureHub>("/hub/interlocking")); }));
@@ -99,7 +120,7 @@ internal static class Program
                 Check(!((Button)Field(trial, "start")!).IsEnabled, "multi-route row requires individual mapping");
                 await LoadMaster();
                 Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
-                await Execute(trial, visualNg: false, expectedDecisions: 1);
+                await Execute(trial, visualNg: false, expectedDecisions: 2);
                 selectedMaster = null; await LoadMaster();
                 Check(!((Button)Field(trial, "start")!).IsEnabled, "cancelled master selection clears old mapping");
                 selectedMaster = masterPath; await LoadMaster();
@@ -107,6 +128,17 @@ internal static class Program
                 client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
                 await Load();
                 Check(!((Button)Field(trial, "start")!).IsEnabled && ((TextBox)Field(trial, "errors")!).Text.Contains("接続世代"), "reconnect invalidates previously loaded master");
+                // A closed display cannot contribute cached drawings or arm a new trial.
+                await LoadMaster();
+                var duplicate = new SvgTestWindow(operationSvg, client, debugMode: false);
+                duplicate.ConfigureTrialGroup("TH999", () => peers.ToArray()); peers.Add(duplicate); duplicate.Show();
+                await Until(() => Field(duplicate, "document") != null);
+                await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "ambiguous operation ownership across views cannot send");
+                peers.Remove(duplicate); duplicate.Close();
+                displayPanel.Close(); peers.Remove(displayPanel);
+                await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "closed peer display cannot supply prior tracks");
                 heartbeat.Stop();
                 // A window without a panel or input cannot start.
                 var ordinary = new PointTrialWindow(null);
@@ -126,7 +158,8 @@ internal static class Program
                 }
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
-            finally { heartbeat.Stop(); panel.Close(); await client.DisposeAsync(); File.Delete(inputPath);
+            finally { heartbeat.Stop(); displayPanel.Close(); panel.Close(); await client.DisposeAsync(); File.Delete(inputPath);
+                File.Delete(operationSvg); File.Delete(displaySvg); Directory.Delete(splitDirectory);
                 foreach (var name in new[] { "進路.csv", "信号リスト.csv", Path.Combine("RendoTable", "TH999.csv") }) File.Delete(Path.Combine(masterPath, name));
                 Directory.Delete(Path.Combine(masterPath, "RendoTable")); Directory.Delete(masterPath); app.Shutdown(result); }
         };
@@ -135,6 +168,7 @@ internal static class Program
     }
     private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions = 2)
     {
+        int commandsBefore = FixtureHub.CommandCount;
         var start = (Button)Field(window, "start")!;
         start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         int decisions = 0;
@@ -159,17 +193,20 @@ internal static class Program
         var rows = (((DataGrid)Field(window, "results")!).ItemsSource as IEnumerable)?.Cast<object>().ToArray() ?? Array.Empty<object>();
         Console.WriteLine($"Synthetic UI run: NG={visualNg}, judgments={decisions}, progress={((TextBlock)Field(window, "progress")!).Text}, results={JsonSerializer.Serialize(rows)}");
         Check(!window.IsRunning, "run completed");
-        Check(decisions == expectedDecisions, "every executable source row reached visual judgment");
+        Check(FixtureHub.CommandCount - commandsBefore == 8, "two views do not duplicate set/press/release/restore commands");
+        Check(decisions == expectedDecisions, "every executable route reached visual judgment");
         Check(rows.Length == 2, "both route results retained");
         Check(rows.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")), "visual outcomes retained after recovery");
         Check(rows.All(r => !r.GetType().GetProperty("理由")!.GetValue(r)!.ToString()!.Contains("復旧未確認")), "recovery confirmed");
     }
     public sealed class FixtureHub(TrialSimulation simulation) : Hub
     {
+        public static int CommandCount;
         public Task<JsonElement> SetPhysicalLeverData(JsonElement payload) => Apply(PanelOperation.Lever(payload.GetProperty("Name").GetString()!, payload.GetProperty("State").GetInt32()));
         public Task<JsonElement> SetDestinationButtonState(JsonElement payload) => Apply(PanelOperation.Button(payload.GetProperty("Name").GetString()!, payload.GetProperty("IsRaised").GetInt32() == 1));
         private async Task<JsonElement> Apply(PanelOperation operation)
         {
+            CommandCount++;
             if (!await simulation.SendAsync(operation, CancellationToken.None)) throw new HubException("Unknown fixture equipment");
             await Clients.Caller.SendAsync("ReceiveData", simulation.Snapshot.Data);
             await Clients.Caller.SendAsync("ReceiveSignalData", simulation.Snapshot.Signals);

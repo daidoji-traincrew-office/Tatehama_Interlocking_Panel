@@ -84,7 +84,7 @@ public class PastedTrialTableTests
         Assert.NotNull(resolved.Source);
         Assert.Equal(2, resolved.Source.Rows.Count);
         Assert.Null(resolved.Source.Rows[0].PreflightError);
-        Assert.NotNull(resolved.Source.Rows[1].PreflightError);
+        Assert.NotEmpty(resolved.Source.Rows[1].Skipped);
         Assert.Contains(resolved.Errors, e => e.Row == 2 && e.Reason.Contains(reason));
     }
     [Fact]
@@ -97,10 +97,10 @@ public class PastedTrialTableTests
     public void AmbiguousOriginsOrDestinationsAndIncompleteBranchConditionsBlock()
     {
         var c = Catalog;
-        Assert.Null(Resolve(catalog: c with { Origins = c.Origins.Concat(c.Origins).ToArray() }).Source);
-        Assert.Null(Resolve(catalog: c with { Destinations = c.Destinations.Concat(c.Destinations).ToArray() }).Source);
-        Assert.Null(Resolve(catalog: c with { Lights = Array.Empty<TrialPointLight>() }).Source);
-        Assert.Null(Resolve(catalog: c with { Tracks = new[] { c.Tracks[0] with { Conditions = new Dictionary<string,int> { [Point.Name] = 1, ["TH999_W22"] = 0 } } } }).Source);
+        Assert.Empty(Resolve(catalog: c with { Origins = c.Origins.Concat(c.Origins).ToArray() }).Source!.Rows.SelectMany(r => r.Routes));
+        Assert.Empty(Resolve(catalog: c with { Destinations = c.Destinations.Concat(c.Destinations).ToArray() }).Source!.Rows.SelectMany(r => r.Routes));
+        Assert.Empty(Resolve(catalog: c with { Lights = Array.Empty<TrialPointLight>() }).Source!.Rows.SelectMany(r => r.Routes));
+        Assert.Empty(Resolve(catalog: c with { Tracks = new[] { c.Tracks[0] with { Conditions = new Dictionary<string,int> { [Point.Name] = 1, ["TH999_W22"] = 0 } } } }).Source!.Rows.SelectMany(r => r.Routes));
     }
     [Fact]
     public void OtherPointBranchesCannotContributeEvidenceOrVisuals()
@@ -120,7 +120,7 @@ public class PastedTrialTableTests
     {
         var frame = Frame; var values = frame.Values.ToDictionary(p => p.Key, p => p.Value);
         values[new(collection,name,property)] = value;
-        Assert.Null(Resolve(frame: frame with { Values = values }).Source);
-        Assert.Null(Resolve(frame: Frame with { Fresh = false }).Source);
+        Assert.Empty(Resolve(frame: frame with { Values = values }).Source!.Rows.SelectMany(r => r.Routes));
+        Assert.Empty(Resolve(frame: Frame with { Fresh = false }).Source!.Rows.SelectMany(r => r.Routes));
     }
 }
