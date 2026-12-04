@@ -63,7 +63,7 @@ public sealed class TrialSimulation
             TrackCircuits = routes.Select(r => new { Name = r.Tracks[0].Layer, On = false, Lock = Get("TrackCircuits", r.Tracks[0].Layer, "Lock") == "true" }),
             Lamps = routes.ToDictionary(r => r.Lights[0].Layer, r => Get("Lamps", r.Lights[0].Layer, "Value") == "true"),
             Points = routes.Select(r => new { Name = PointName(r), State = int.Parse(Get("Points", PointName(r), "State")) }), IlluminatedButtons = Array.Empty<object>()
-        }), JsonSerializer.SerializeToElement(Array.Empty<object>()), sequence, sequence);
+        }), JsonSerializer.SerializeToElement(routes.Select((r, i) => new { Name = "TH999_SIGNAL_" + (i + 1), Phase = Get("Routes", r.Name, "IsRouteSecured") == "1" ? 3 : 1 })), sequence, sequence);
         Current = new(1, sequence, true, true, true, new Dictionary<TrialField, string>(values));
         Received?.Invoke(Current);
     }

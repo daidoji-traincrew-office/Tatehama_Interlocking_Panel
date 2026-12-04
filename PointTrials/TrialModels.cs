@@ -14,14 +14,25 @@ public interface IPointTrialSource
     Task<IReadOnlyList<TrialRow>> ReadAsync(CancellationToken cancellationToken);
 }
 public sealed record TrialRow(int SourceRow, string Station, string Number, IReadOnlyList<TrialRoute> Routes,
-    IReadOnlyList<string> ControlledPoints);
+    IReadOnlyList<string> ControlledPoints)
+{
+    public string? PreflightError { get; init; }
+}
 public sealed record TrialField(string Collection, string Name, string Property);
-public sealed record TrialTransition(TrialField Field, string Before, string After);
+public sealed record TrialTransition(TrialField Field, string Before, string After)
+{
+    public const string Proceed = "SignalProceed";
+    public bool Matches(string? value) => After == Proceed
+        ? Field.Collection == "Signals" && Field.Property == "Phase" && value is "2" or "3" or "4" or "5"
+        : value == After;
+}
 public sealed record TrialVisual(string Layer, string Part);
 public sealed record TrialRoute(string Name, string Lever, int Direction, string? Destination,
     string OriginLayer, string? CancelLayer, IReadOnlyList<TrialTransition> Evidence,
     IReadOnlyList<TrialVisual> Lights, IReadOnlyList<TrialVisual> Tracks, string MappingEvidence)
 {
+    public IReadOnlyDictionary<TrialField, string> RestoreStates { get; init; } = new Dictionary<TrialField, string>();
+    public IReadOnlyList<TrialVisual> RequiredLights { get; init; } = Array.Empty<TrialVisual>();
     public int SourcePosition { get; init; } = -1;
     public string? DestinationLayer { get; init; }
     public IReadOnlyDictionary<TrialField, string> RequiredStates { get; init; } = new Dictionary<TrialField, string>();

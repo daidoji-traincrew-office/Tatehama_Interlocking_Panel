@@ -18,6 +18,14 @@ public sealed class LocalTsvInput
     {
         Clear(); // A cancelled selection or failed replacement never leaves the previous definition armed.
         if (path == null) return;
+        var text = await ReadTextAsync(path, token);
+        token.ThrowIfCancellationRequested();
+        var parsed = PastedTrialTable.Parse(text);
+        token.ThrowIfCancellationRequested();
+        Table = parsed; FileName = Path.GetFileName(path);
+    }
+    internal static async Task<string> ReadTextAsync(string path, CancellationToken token)
+    {
         token.ThrowIfCancellationRequested();
         await using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
             4096, FileOptions.Asynchronous | FileOptions.SequentialScan);
@@ -34,10 +42,7 @@ public sealed class LocalTsvInput
         string text;
         try { text = Decode(bytes); }
         catch (DecoderFallbackException e) { throw new InvalidDataException("文字コードが不正です。UTF-8、またはBOM付きUTF-16のTSVで保存してください", e); }
-        token.ThrowIfCancellationRequested();
-        var parsed = PastedTrialTable.Parse(text);
-        token.ThrowIfCancellationRequested();
-        Table = parsed; FileName = Path.GetFileName(path);
+        return text;
     }
     private static string Decode(byte[] bytes)
     {

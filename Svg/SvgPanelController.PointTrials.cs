@@ -23,6 +23,8 @@ public sealed partial class SvgPanelController
     // Read-only catalog built from the same equipment resolution and branch syntax as rendering.
     public TrialCatalog GetTrialCatalog(ReceiveSnapshot snapshot)
     {
+        var signalNames = new HashSet<string>(StringComparer.Ordinal);
+        var signalLights = new List<TrialSignalLight>();
         var overriddenLights = new HashSet<string>(StringComparer.Ordinal);
         var lampData = Property(snapshot.Data, "Lamps");
         if (lampData.ValueKind == JsonValueKind.Object)
@@ -30,7 +32,7 @@ public sealed partial class SvgPanelController
                 if (lamp.Value.ValueKind is JsonValueKind.True or JsonValueKind.False) overriddenLights.Add(lamp.Name);
         if (snapshot.Signals.ValueKind == JsonValueKind.Array)
             foreach (var signal in snapshot.Signals.EnumerateArray())
-                if (Text(signal, "Name") is string signalName) overriddenLights.Add(signalName);
+                if (Text(signal, "Name") is string signalName) { overriddenLights.Add(signalName); signalNames.Add(signalName); }
         var origins = new List<TrialOrigin>(); var destinations = new List<TrialDestination>();
         var lights = new List<TrialPointLight>(); var tracks = new List<TrialPointTrack>();
         foreach (var layer in document.Layers)
@@ -54,11 +56,19 @@ public sealed partial class SvgPanelController
             }
             else if (parts.Contains("Button") && !IsIlluminatedLayer(layer) && values.ContainsKey("PhysicalButtons/" + name))
                 destinations.Add(new(layer.Label, name));
+            if (signalNames.Contains(name))
+                foreach (var part in new[] { "OtherLight", "AcrylicLight" })
+                    if (document.GetOperations(layer).Any(p => p.Label == part)) signalLights.Add(new(new(layer.Label, part), name));
             if (!overriddenLights.Contains(name) && TryPointCondition(name, out string point, out int state) && values.ContainsKey("Points/" + point))
                 foreach (var part in new[] { "OtherLight", "AcrylicLight" })
-                    if (document.GetOperations(layer).Count(p => p.Label == part) == 1)
+                    if (document.GetOperations(layer).Count(p => p.Label == part) > 0)
                         lights.Add(new(new(layer.Label, part), point, state));
-            if (document.GetOperations(layer).Count(p => p.Label == "TrackLight") != 1 || TryTrack(name, out _)) continue;
+            if (!document.GetOperations(layer).Any(p => p.Label == "TrackLight")) continue;
+            if (TryTrack(name, out var plainTrack, true))
+            {
+                if (Text(plainTrack, "Name") is string plainName) tracks.Add(new(new(layer.Label, "TrackLight"), plainName, new Dictionary<string, int>()));
+                continue;
+            }
             int condition = name.LastIndexOf("_W", StringComparison.Ordinal);
             if (condition < 0 || !TryTrack(name[..condition], out var track, true)) continue;
             var match = trackPointConditions.Match(name[(condition + 1)..]);
@@ -73,6 +83,6 @@ public sealed partial class SvgPanelController
             }
             if (valid) tracks.Add(new(new(layer.Label, "TrackLight"), trackName, conditions));
         }
-        return new(origins, destinations, lights, tracks);
+        return new(origins, destinations, lights, tracks) { Signals = signalLights };
     }
 }

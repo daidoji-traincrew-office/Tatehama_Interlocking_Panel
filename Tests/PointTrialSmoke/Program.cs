@@ -30,6 +30,12 @@ internal static class Program
         var panel = new SvgTestWindow(Path.GetFullPath(args[0]), client, debugMode: false);
         string inputPath = Path.Combine(Path.GetTempPath(), "point-trial-smoke-" + Guid.NewGuid().ToString("N") + ".tsv");
         string? selectedPath = inputPath;
+        string masterPath = inputPath + ".master";
+        string? selectedMaster = masterPath;
+        Directory.CreateDirectory(Path.Combine(masterPath, "RendoTable"));
+        File.WriteAllText(Path.Combine(masterPath, "進路.csv"), "進路名,進路鎖錠するべき軌道回路リスト\nTH999_1R,TH999_1T\nTH999_2R,TH999_2T");
+        File.WriteAllText(Path.Combine(masterPath, "信号リスト.csv"), "DB名," + string.Join(',', Enumerable.Range(1, 11).Select(n => "対応進路名" + n)) + "\nTH999_SIGNAL_1,TH999_1R\nTH999_SIGNAL_2,TH999_2R");
+        File.WriteAllText(Path.Combine(masterPath, "RendoTable", "TH999.csv"), "名称,from,dash,to,進路,番号,着点,鎖錠\n出発信号機,,,,,1R,(A),\n同上,,,,,2R,(B),(22)");
         var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         panel.Loaded += async (_, _) =>
         {
@@ -50,7 +56,7 @@ internal static class Program
                 heartbeat.Start();
                 await Until(() => Field(panel, "document") != null && client.State.HasCurrentScheduledData);
                 // Open the same method used by the stationary middle-button gesture.
-                typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, new object?[] { (Func<Window, string?>)(_ => selectedPath) });
+                typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, new object?[] { (Func<Window, string?>)(_ => selectedPath), (Func<Window, string?>)(_ => selectedMaster) });
                 var trial = (PointTrialWindow)Field(panel, "trialWindow")!;
                 var controller = (SvgPanelController)Field(panel, "controller")!;
                 // Hosted Windows runners have no audio device. Test sound requests without native playback/modal errors.
@@ -86,13 +92,33 @@ internal static class Program
                 client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
                 await Load();
                 await Execute(trial, visualNg: true);
+                simulation.ResetPoints();
+                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
+                await File.WriteAllTextAsync(inputPath, "TH999\t2\tTH999_1R\t\tTH999_2R\t22R");
+                await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "multi-route row requires individual mapping");
+                await LoadMaster();
+                Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
+                await Execute(trial, visualNg: false, expectedDecisions: 1);
+                selectedMaster = null; await LoadMaster();
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "cancelled master selection clears old mapping");
+                selectedMaster = masterPath; await LoadMaster();
+                client.State.BeginConnection();
+                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
+                await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled && ((TextBox)Field(trial, "errors")!).Text.Contains("接続世代"), "reconnect invalidates previously loaded master");
                 heartbeat.Stop();
                 // A window without a panel or input cannot start.
                 var ordinary = new PointTrialWindow(null);
                 Check(!((Button)Field(ordinary, "start")!).IsEnabled, "missing panel has no trial sender");
                 ordinary.Close();
-                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, local TSV selection/BOM/validation/cancel/read error, duplicate No and sparse route slot, OK/NG and recovery.");
+                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, local TSV selection/BOM/validation/cancel/read error, duplicate No and sparse route slot, OK/NG and recovery; local master, no-point signal/compound track drawing, ordered multi-route row and epoch invalidation.");
                 result = 0;
+                async Task LoadMaster()
+                {
+                    ((Button)Field(trial, "loadMaster")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Until(() => !trial.IsLoading);
+                }
                 async Task Load()
                 {
                     ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -100,12 +126,14 @@ internal static class Program
                 }
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
-            finally { heartbeat.Stop(); panel.Close(); await client.DisposeAsync(); File.Delete(inputPath); app.Shutdown(result); }
+            finally { heartbeat.Stop(); panel.Close(); await client.DisposeAsync(); File.Delete(inputPath);
+                foreach (var name in new[] { "進路.csv", "信号リスト.csv", Path.Combine("RendoTable", "TH999.csv") }) File.Delete(Path.Combine(masterPath, name));
+                Directory.Delete(Path.Combine(masterPath, "RendoTable")); Directory.Delete(masterPath); app.Shutdown(result); }
         };
         app.Run(panel);
         return result;
     }
-    private static async Task Execute(PointTrialWindow window, bool visualNg)
+    private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions = 2)
     {
         var start = (Button)Field(window, "start")!;
         start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -131,8 +159,8 @@ internal static class Program
         var rows = (((DataGrid)Field(window, "results")!).ItemsSource as IEnumerable)?.Cast<object>().ToArray() ?? Array.Empty<object>();
         Console.WriteLine($"Synthetic UI run: NG={visualNg}, judgments={decisions}, progress={((TextBlock)Field(window, "progress")!).Text}, results={JsonSerializer.Serialize(rows)}");
         Check(!window.IsRunning, "run completed");
-        Check(decisions == 2, "both source rows reached visual judgment");
-        Check(rows.Length == 2, "both pasted rows retained");
+        Check(decisions == expectedDecisions, "every executable source row reached visual judgment");
+        Check(rows.Length == 2, "both route results retained");
         Check(rows.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")), "visual outcomes retained after recovery");
         Check(rows.All(r => !r.GetType().GetProperty("理由")!.GetValue(r)!.ToString()!.Contains("復旧未確認")), "recovery confirmed");
     }
