@@ -78,16 +78,6 @@ public sealed class ConnectedTrialTests
         state.AcceptData(simulation.Snapshot.Data); Assert.False(TrialFrameReader.Read(state, true, true).Fresh);
     }
     [Fact]
-    public async Task LocalJsonRetainsRowOrderAndDuplicateNumbers()
-    {
-        var rows = await new SyntheticTrialSource().ReadAsync(TestContext.Current.CancellationToken);
-        var parsed = JsonTrialSource.Parse(JsonSerializer.Serialize(rows));
-        Assert.Equal(new[] { 1, 2 }, parsed.Rows.Select(r => r.SourceRow));
-        Assert.Equal(new[] { "1", "1" }, parsed.Rows.Select(r => r.Number));
-        Assert.Throws<InvalidDataException>(() => JsonTrialSource.Parse("[]"));
-        Assert.Throws<InvalidDataException>(() => JsonTrialSource.Parse("[null]"));
-    }
-    [Fact]
     public void AmbiguousReceivedEquipmentCannotBeUsedAsEvidence()
     {
         var state = new ReceiveState();

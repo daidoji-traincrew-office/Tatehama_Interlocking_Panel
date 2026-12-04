@@ -33,6 +33,7 @@ public sealed class TrialSimulation
     private readonly TrialRoute[] routes = { SyntheticTrialSource.Route(1), SyntheticTrialSource.Route(2, true) };
     private readonly Dictionary<TrialField, string> values = new();
     private long sequence;
+    private string PointName(TrialRoute route) => "TH999_W" + (20 + Array.IndexOf(routes, route) + 1);
     public TrialFrame Current { get; private set; }
     public event Action<TrialFrame>? Received;
     public ReceiveSnapshot Snapshot { get; private set; } = new(default, default, 0, 0);
@@ -42,6 +43,7 @@ public sealed class TrialSimulation
         {
             Set("Routes", r.Name, "LeverName", r.Lever); Set("Routes", r.Name, "LeverState", r.Direction.ToString());
             Set("Routes", r.Name, "DestinationButtonName", r.Destination!); Set("Routes", r.Name, "IsRouteSecured", "0");
+            Set("Points", PointName(r), "State", "0");
             Set("PhysicalLevers", r.Lever, "State", "1"); Set("PhysicalButtons", r.Destination!, "IsRaised", "0");
             Set("TrackCircuits", r.Tracks[0].Layer, "Lock", "false"); Set("Lamps", r.Lights[0].Layer, "Value", "false");
         }
@@ -60,7 +62,7 @@ public sealed class TrialSimulation
             PhysicalButtons = routes.Select(r => new { Name = r.Destination, IsRaised = int.Parse(Get("PhysicalButtons", r.Destination!, "IsRaised")) }),
             TrackCircuits = routes.Select(r => new { Name = r.Tracks[0].Layer, On = false, Lock = Get("TrackCircuits", r.Tracks[0].Layer, "Lock") == "true" }),
             Lamps = routes.ToDictionary(r => r.Lights[0].Layer, r => Get("Lamps", r.Lights[0].Layer, "Value") == "true"),
-            Points = Array.Empty<object>(), IlluminatedButtons = Array.Empty<object>()
+            Points = routes.Select(r => new { Name = PointName(r), State = int.Parse(Get("Points", PointName(r), "State")) }), IlluminatedButtons = Array.Empty<object>()
         }), JsonSerializer.SerializeToElement(Array.Empty<object>()), sequence, sequence);
         Current = new(1, sequence, true, true, true, new Dictionary<TrialField, string>(values));
         Received?.Invoke(Current);
@@ -87,8 +89,14 @@ public sealed class TrialSimulation
         Publish(); // Deliberately before the response: exercises early notification handling.
         return Task.FromResult(true);
     }
+    public void ResetPoints()
+    {
+        foreach (var route in routes) Set("Points", PointName(route), "State", "0");
+        Publish();
+    }
     private void Effect(TrialRoute route, bool secured)
     {
+        if (secured) Set("Points", PointName(route), "State", "1");
         Set("Routes", route.Name, "IsRouteSecured", secured ? "1" : "0");
         Set("TrackCircuits", route.Tracks[0].Layer, "Lock", secured ? "true" : "false");
         Set("Lamps", route.Lights[0].Layer, "Value", secured ? "true" : "false");

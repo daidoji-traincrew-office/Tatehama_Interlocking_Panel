@@ -33,6 +33,7 @@ public sealed class TrialRunner
                 {
                     Add(row, "未実行", "中止または復旧未確認により停止"); continue;
                 }
+                if (row.Routes.Count == 0) { Add(row, "対象なし", "進路欄は空欄または「なし」"); continue; }
                 var result = await RunRowAsync(row, judge, cancel);
                 results.AddRange(result.Results);
                 stopped = !result.Restored;
@@ -42,7 +43,8 @@ public sealed class TrialRunner
         finally { running = false; }
         void Add(TrialRow row, string outcome, string reason)
         {
-            for (int i = 0; i < row.Routes.Count; i++) results.Add(new(row.SourceRow, row.Number, i, row.Routes[i].Name, outcome, reason));
+            if (row.Routes.Count == 0) results.Add(new(row.SourceRow, row.Number, -1, "", outcome, reason));
+            for (int i = 0; i < row.Routes.Count; i++) results.Add(new(row.SourceRow, row.Number, Position(row.Routes[i], i), row.Routes[i].Name, outcome, reason));
         }
     }
 
@@ -116,7 +118,7 @@ public sealed class TrialRunner
                 await ReleaseSecuredAsync(waitLimit.Token);
                 if (clock.Now >= deadline) throw new TrialFailure("15秒タイムアウト：対象進路のデータ変化を確認できない");
                 bool complete;
-                lock (gate) complete = row.Routes.All(r => r.Evidence.Any(e => seen.Contains(e.Field) && latest.Get(e.Field) == e.After));
+                lock (gate) complete = row.Routes.All(r => r.RequiredStates.All(s => latest.Get(s.Key) == s.Value) && r.Evidence.Any(e => seen.Contains(e.Field) && latest.Get(e.Field) == e.After));
                 if (complete) break;
                 await clock.DelayAsync(waitLimit.Token);
             }
@@ -185,8 +187,8 @@ public sealed class TrialRunner
         }
         if (!restored) { outcome = "NG"; reason += " / 復旧未確認：停止"; }
         return (row.Routes.Select((r, i) => owned.Count > 0 && !owned.Contains(r)
-            ? new TrialResult(row.SourceRow, row.Number, i, r.Name, "未実行", "同一行の部分失敗により未指定 / " + reason)
-            : new TrialResult(row.SourceRow, row.Number, i, r.Name, outcome, reason, lightChanged, trackChanged, visualOk)).ToArray(), restored);
+            ? new TrialResult(row.SourceRow, row.Number, Position(r, i), r.Name, "未実行", "同一行の部分失敗により未指定 / " + reason)
+            : new TrialResult(row.SourceRow, row.Number, Position(r, i), r.Name, outcome, reason, lightChanged, trackChanged, visualOk)).ToArray(), restored);
 
         bool IsRestored(TrialRoute r, TrialFrame frame) => frame.Get("PhysicalLevers", r.Lever, "State") == "1"
             && frame.Get("Routes", r.Name, "IsRouteSecured") == "0"
@@ -198,7 +200,7 @@ public sealed class TrialRunner
         void EnsureEvidence()
         {
             lock (gate)
-                if (!row.Routes.All(r => r.Evidence.Any(e => seen.Contains(e.Field) && panel.Current.Get(e.Field) == e.After)))
+                if (!row.Routes.All(r => r.RequiredStates.All(s => panel.Current.Get(s.Key) == s.Value) && r.Evidence.Any(e => seen.Contains(e.Field) && panel.Current.Get(e.Field) == e.After)))
                     throw new TrialFailure("対象データが期待状態から変化：SVG・目視判定を中断");
         }
 
@@ -250,6 +252,7 @@ public sealed class TrialRunner
                 || frame.Get("Routes", r.Name, "DestinationButtonName") != (r.Destination ?? "")) return "進路名と正式な操作設備の対応が不一致";
             if (frame.Get("Routes", r.Name, "IsRouteSecured") != "0" || frame.Get("PhysicalLevers", r.Lever, "State") != "1"
                 || (r.Destination != null && frame.Get("PhysicalButtons", r.Destination, "IsRaised") != "0")) return "初期条件不成立：既確保・操作済み・設備未受信";
+            if (r.RequiredStates.Any(s => frame.Get(s.Key) == null)) return "完了条件の設備データ未受信";
             foreach (var e in r.Evidence)
                 if (e.Before == e.After || frame.Get(e.Field) != e.Before || e.Field.Collection is not ("TrackCircuits" or "Points" or "Lamps" or "Signals"))
                     return "観測対象の初期値・許容遷移が不正または未受信";
@@ -257,5 +260,6 @@ public sealed class TrialRunner
         }
         return null;
     }
+    private static int Position(TrialRoute route, int fallback) => route.SourcePosition >= 0 ? route.SourcePosition : fallback;
     private sealed class TrialFailure(string message) : Exception(message);
 }

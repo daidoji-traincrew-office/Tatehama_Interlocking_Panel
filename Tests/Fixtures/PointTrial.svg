@@ -8,11 +8,11 @@
 <g inkscape:groupmode="layer" inkscape:label="TH999_2R" id="TH999_2R"><g inkscape:label="SquareButton"><rect x="310" y="185" width="40" height="35" fill="#888"/><rect x="315" y="190" width="30" height="25" fill="#aaa" inkscape:label="ButtonLamp"/></g></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_2P" id="TH999_2P"><g inkscape:label="SquareButton"><rect x="410" y="185" width="40" height="35" fill="#888"/><rect x="415" y="190" width="30" height="25" fill="#aaa" inkscape:label="ButtonLamp"/></g></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_CANCEL" id="TH999_CANCEL"><g inkscape:label="SquareButton"><rect x="560" y="185" width="40" height="35" fill="#888"/><rect x="565" y="190" width="30" height="25" fill="#aaa" inkscape:label="ButtonLamp"/></g></g>
-<g inkscape:groupmode="layer" inkscape:label="TH999_DEMO1" id="TH999_DEMO1"><circle cx="100" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
-<g inkscape:groupmode="layer" inkscape:label="TH999_1T" id="TH999_1T"><rect x="70" y="280" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_W21_R" id="TH999_W21_R"><circle cx="100" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_1T_W21R" id="TH999_1T_W21R"><rect x="70" y="280" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
 <text x="70" y="325" fill="white" font-size="16">合成進路 1R / 軌道 1T</text>
-<g inkscape:groupmode="layer" inkscape:label="TH999_DEMO2" id="TH999_DEMO2"><circle cx="340" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
-<g inkscape:groupmode="layer" inkscape:label="TH999_2T" id="TH999_2T"><rect x="310" y="280" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_W22_R" id="TH999_W22_R"><circle cx="340" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_2T_W22R" id="TH999_2T_W22R"><rect x="310" y="280" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
 <text x="310" y="325" fill="white" font-size="16">合成進路 2R / 軌道 2T</text>
 <g inkscape:groupmode="layer" inkscape:label="TH999_CABLE-FAILURE" id="TH999_CABLE-FAILURE"><circle cx="710" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
 <text x="675" y="165" fill="white" font-size="16">断芯</text><text x="550" y="250" fill="white" font-size="16">取消</text></svg>

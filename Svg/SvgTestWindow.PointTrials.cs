@@ -40,12 +40,31 @@ public sealed partial class SvgTestWindow
         trialWindow.Show();
     }
     private void RefreshTrialPanel() => ApplySnapshot(client.State.Snapshot, false);
-    private sealed class ConnectedPanel : ITrialPanel, IDisposable
+    private sealed class ConnectedPanel : ITrialPanel, ITrialTablePanel, IDisposable
     {
         private readonly SvgTestWindow owner;
         private ReceiveClient.TrialSession? session;
         private string station = "";
         private readonly Dictionary<string, PanelOperation> releases = new();
+        private readonly Dictionary<string, string> destinationLayers = new();
+        public TrialResolution Resolve(PastedTrialTable table, string station)
+        {
+            this.station = station;
+            owner.RefreshTrialPanel();
+            var result = TrialTableResolver.Resolve(table, station, Current, owner.controller.GetTrialCatalog(owner.client.State.Snapshot));
+            if (result.Source != null)
+            {
+                var validationErrors = result.Source.Rows.SelectMany(row => row.Routes.Select(route => (row, route)))
+                    .Select(pair => (pair.row, Error: Validate(pair.route))).Where(pair => pair.Error != null)
+                    .Select(pair => new TrialInputError(pair.row.SourceRow, 0, pair.Error!)).ToArray();
+                if (validationErrors.Length > 0) result = new(null, validationErrors);
+            }
+            destinationLayers.Clear();
+            if (result.Source != null)
+                foreach (var route in result.Source.Rows.SelectMany(r => r.Routes).Where(r => r.Destination != null))
+                    destinationLayers[route.Destination!] = route.DestinationLayer!;
+            return result;
+        }
         public ConnectedPanel(SvgTestWindow owner)
         {
             this.owner = owner;
@@ -92,7 +111,7 @@ public sealed partial class SvgTestWindow
                 || initialOperation.Payload.GetProperty("State").GetInt32() != route.Direction) return "発点の現在表示と定時受信の初期状態が一致しない";
             if (owner.controller.IsLegacyRouteButton(layer) != (route.CancelLayer != null)) return "発点方式と取消ボタンの対応が不一致";
             if (route.CancelLayer != null && (Layer(route.CancelLayer) is not SvgPart cancel || !owner.controller.IsRouteCancellationAction(cancel))) return "取消ボタンの対応根拠なし";
-            if (route.Destination != null && (Layer(route.Destination) is not SvgPart destination || !owner.controller.HasReceivedOperation(destination))) return "着点の対象SVG設備なし";
+            if (route.Destination != null && (Layer(route.DestinationLayer ?? route.Destination) is not SvgPart destination || !owner.controller.HasReceivedOperation(destination))) return "着点の対象SVG設備なし";
             return null;
         }
         public async Task<bool> OperateAsync(TrialRoute route, bool restore, CancellationToken token)
@@ -129,7 +148,7 @@ public sealed partial class SvgTestWindow
             token.ThrowIfCancellationRequested();
             if (!CanOperate || owner.closed) return false;
             owner.RefreshTrialPanel();
-            var layer = Layer(name);
+            var layer = Layer(destinationLayers.GetValueOrDefault(name) ?? name);
             if (layer == null || !owner.controller.HasReceivedOperation(layer)) return false;
             var operation = pressed ? owner.controller.CreateOperation(layer, false, false) : releases.GetValueOrDefault(name);
             if (operation == null || operation.Collection != "PhysicalButtons" || operation.Name != name
