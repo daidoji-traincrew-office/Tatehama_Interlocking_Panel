@@ -10,6 +10,16 @@ namespace Tatehama_Interlocking_Panel.Svg;
 
 public sealed partial class SvgPanelController
 {
+    // Square destination press becomes available only after its origin is selected.
+    // Preflight checks its binding and received state without requiring a current press action.
+    public bool HasTrialDestination(SvgPart layer, string button)
+    {
+        if (layer == null || !values.TryGetValue("PhysicalButtons/" + button, out var value)
+            || Integer(value, "IsRaised") is not (0 or 1)) return false;
+        if (legacyButtons.TryGetValue(layer, out var legacy)) return legacy.DestinationName == button;
+        return !IsIlluminatedLayer(layer) && labels[layer].Contains("Button") && GetEquipmentName(layer) == button;
+    }
+
     // Read-only catalog built from the same equipment resolution and branch syntax as rendering.
     public TrialCatalog GetTrialCatalog(ReceiveSnapshot snapshot)
     {

@@ -50,11 +50,18 @@ internal static class Program
                 // Open the same method used by the stationary middle-button gesture.
                 typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, null);
                 var trial = (PointTrialWindow)Field(panel, "trialWindow")!;
+                var controller = (SvgPanelController)Field(panel, "controller")!;
+                var document = (SvgPanelDocument)Field(panel, "document")!;
+                var squareDestination = document.Layers.Single(l => l.Label == "TH999_2P");
+                Check(!controller.HasReceivedOperation(squareDestination), "square destination is inactive before origin");
+                Check(controller.HasTrialDestination(squareDestination, "TH999_2P"), "inactive destination still has a verified binding");
                 var paste = (TextBox)Field(trial, "paste")!;
                 paste.Text = "TH999\t1\tTH999_1R\t\t\t21R\nTH999\t1\t\tなし\tTH999_2R\t22R";
                 Check(!((Button)Field(trial, "start")!).IsEnabled, "paste does not start or enable sending");
                 ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
+                Check(simulation.Current.Get("PhysicalLevers", "TH999_1", "State") == "1"
+                    && simulation.Current.Get("PhysicalLevers", "TH999_2", "State") == "1", "validation sends no commands");
                 paste.AppendText("\n");
                 Check(!((Button)Field(trial, "start")!).IsEnabled, "editing invalidates validation");
                 ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

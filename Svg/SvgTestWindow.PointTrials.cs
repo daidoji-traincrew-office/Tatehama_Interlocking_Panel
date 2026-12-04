@@ -111,7 +111,7 @@ public sealed partial class SvgTestWindow
                 || initialOperation.Payload.GetProperty("State").GetInt32() != route.Direction) return "発点の現在表示と定時受信の初期状態が一致しない";
             if (owner.controller.IsLegacyRouteButton(layer) != (route.CancelLayer != null)) return "発点方式と取消ボタンの対応が不一致";
             if (route.CancelLayer != null && (Layer(route.CancelLayer) is not SvgPart cancel || !owner.controller.IsRouteCancellationAction(cancel))) return "取消ボタンの対応根拠なし";
-            if (route.Destination != null && (Layer(route.DestinationLayer ?? route.Destination) is not SvgPart destination || !owner.controller.HasReceivedOperation(destination))) return "着点の対象SVG設備なし";
+            if (route.Destination != null && (Layer(route.DestinationLayer ?? route.Destination) is not SvgPart destination || !owner.controller.HasTrialDestination(destination, route.Destination))) return "着点の対象SVG設備なし";
             return null;
         }
         public async Task<bool> OperateAsync(TrialRoute route, bool restore, CancellationToken token)
