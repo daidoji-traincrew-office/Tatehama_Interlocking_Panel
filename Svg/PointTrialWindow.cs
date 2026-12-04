@@ -24,6 +24,7 @@ public sealed class PointTrialWindow : Window
     private readonly Button load = new() { Content = "TSVファイルを選択", Margin = new Thickness(5) };
     private readonly Button loadMaster = new() { Content = "対応マスターのフォルダを選択", Margin = new Thickness(5) };
     private readonly TextBlock masterName = new() { Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock totals = new() { Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock fileName = new() { Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap };
     private readonly LocalTsvInput input = new();
     private CancellationTokenSource? loading;
@@ -44,8 +45,8 @@ public sealed class PointTrialWindow : Window
         var root = new DockPanel();
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top);
         header.Children.Add(new TextBlock { Text = "通常盤の表示を確認してください。中止時も試験で変更した設備を復旧します。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
-        header.Children.Add(new TextBlock { Text = "Sheetsの「ポイント試験順序」をローカルTSVに保存して選択してください。読込・検証だけでは送信しません。開始ボタンで試験します。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
-        header.Children.Add(fileName); header.Children.Add(masterName); header.Children.Add(errors); header.Children.Add(progress);
+        header.Children.Add(new TextBlock { Text = "Sheetsの「ポイント試験順序」をローカルTSVに保存して選択してください。読込・検証だけでは送信しません。正式種別を確認する対応マスターも選択してください。誘導進路は Skip（未実施・サーバー側対応待ち）です。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
+        header.Children.Add(fileName); header.Children.Add(masterName); header.Children.Add(errors); header.Children.Add(progress); header.Children.Add(totals);
         var buttons = new WrapPanel();
         foreach (var control in new UIElement[] { load, loadMaster, station, start, stop, ok, ng, reason }) buttons.Children.Add(control);
         header.Children.Add(buttons); root.Children.Add(header); root.Children.Add(results); Content = root;
@@ -117,9 +118,10 @@ public sealed class PointTrialWindow : Window
             var resolved = resolver.Resolve(table, selected);
             errors.Text = string.Join(Environment.NewLine, resolved.Errors);
             source = resolved.Source;
-            start.IsEnabled = source != null && source.Rows.Any(r => r.Routes.Count > 0 || r.Skipped.Count == 0) && !IsRunning;
+            start.IsEnabled = source != null && source.Rows.Any(r => r.Routes.Count > 0 || r.Skipped.Count == 0 || r.Skipped.Any(s => s.Outcome == TrialSkip.GuidanceOutcome)) && !IsRunning;
+            start.Content = source?.Rows.Any(r => r.Routes.Count > 0) == true ? "試験を開始" : "未実施の結果を表示";
             progress.Text = $"TSV {table.Rows.Count}行 / {table.Rows.Select(r => r.Station).Distinct().Count()}駅。選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
-                (source == null ? "設備対応を確定できないため開始できません。" : $"実行対象 {source.Rows.Sum(r => r.Routes.Count)}進路／スキップ {source.Rows.Sum(r => r.Skipped.Count)}進路。開始ボタンで操作を送信します。");
+                (source == null ? "設備対応を確定できないため開始できません。" : $"実行対象 {source.Rows.Sum(r => r.Routes.Count)}進路／Skip {source.Rows.Sum(r => r.Skipped.Count(s => s.Outcome == TrialSkip.GuidanceOutcome))}進路／その他未実施 {source.Rows.Sum(r => r.Skipped.Count(s => s.Outcome != TrialSkip.GuidanceOutcome))}進路。" + (source.Rows.Any(r => r.Routes.Count > 0) ? "開始ボタンで実行対象だけを操作します。" : "操作送信なしで結果を表示します。"));
             if (source != null) PresentResults(source.Rows.SelectMany(row => row.Skipped.Select(s => new TrialResult(row.SourceRow, row.Number, s.Position, s.Route, s.Outcome, s.Reason)
                 { Station = row.Station, DisplayStation = row.DisplayStation })).ToArray());
             return start.IsEnabled;
@@ -166,9 +168,13 @@ public sealed class PointTrialWindow : Window
         catch (Exception) { progress.Text = "試験処理エラー。操作結果と復旧状態を確認してください。"; }
     }
     private void PresentResults(System.Collections.Generic.IEnumerable<TrialResult> output)
-        => results.ItemsSource = output.OrderBy(r => r.Route, StringComparer.Ordinal).ThenBy(r => r.SourceRow).ThenBy(r => r.Position).Select(r => new { 論理駅 = r.Station, 表示元 = r.DisplayStation, 元行 = r.SourceRow, No = r.Number,
+    {
+        var items = output.ToArray();
+        totals.Text = $"OK {items.Count(r => r.Outcome == "OK")} / NG {items.Count(r => r.Outcome == "NG")} / Skip {items.Count(r => r.Outcome == TrialSkip.GuidanceOutcome)}（未実施・サーバー側対応待ち） / その他 {items.Count(r => r.Outcome != "OK" && r.Outcome != "NG" && r.Outcome != TrialSkip.GuidanceOutcome)}";
+        results.ItemsSource = items.OrderBy(r => r.Route, StringComparer.Ordinal).ThenBy(r => r.SourceRow).ThenBy(r => r.Position).Select(r => new { 論理駅 = r.Station, 表示元 = r.DisplayStation, 元行 = r.SourceRow, No = r.Number,
             進路欄 = r.Position < 0 ? "" : (r.Position + 1).ToString(), 進路 = r.Route, 結果 = r.Outcome,
             理由 = r.Reason, 表示灯差分 = r.LightChanged, 軌道差分 = r.TrackChanged, 目視OK = r.VisualOk }).ToArray();
+    }
     private async Task<TrialVisualDecision> Judge(TrialRow row, CancellationToken token)
     {
         judgment = new(TaskCreationOptions.RunContinuationsAsynchronously);
