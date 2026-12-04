@@ -101,6 +101,15 @@ jobs:
         shell: pwsh
         run: |
           '{"sdk":{"version":"8.0.100","rollForward":"latestFeature"}}' | Set-Content global.json
+      - name: Verify point trial paste and recovery
+        if: github.ref == 'refs/heads/codex/station-point-trial' && !matrix.standalone && !matrix.dev
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          dotnet test Tests/Communication.Tests.csproj --nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet run --project Tests/PointTrialSmoke/PointTrialSmoke.csproj -p:CreatePanelSvgLink=false -- Tests/Fixtures/PointTrial.svg
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Publish
         shell: pwsh
         run: >-

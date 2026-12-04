@@ -292,6 +292,32 @@ public class PointTrialTests
         Assert.Contains("release:" + A.Destination, p.Calls);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LockedTrackAndChangedSvgStillRequireStableRequestedPoint(bool reachesReverse)
+    {
+        var point = new TrialField("Points", "TH999_W21", "State");
+        var route = A with { RequiredStates = new Dictionary<TrialField, string> { [point] = "1" }, SourcePosition = 2 };
+        var panel = new FakePanel(route); panel.Set(point, "0");
+        panel.OnSet = _ => panel.Set(point, "2");
+        var clock = new FakeClock();
+        clock.OnDelay = () => { if (reachesReverse && clock.Now >= TimeSpan.FromSeconds(2)) panel.Set(point, "1"); };
+        int judgments = 0;
+        var results = await new TrialRunner(panel, clock).RunAsync(new Source(Row(1, route)), "TH999", (_, _) =>
+        { judgments++; return Task.FromResult(new TrialVisualDecision(true, "")); }, CancellationToken.None);
+        Assert.Equal(reachesReverse ? "OK" : "NG", results[0].Outcome);
+        Assert.Equal(reachesReverse ? 1 : 0, judgments); Assert.Equal(2, results[0].Position);
+        if (!reachesReverse) Assert.Contains("15秒タイムアウト", results[0].Reason);
+    }
+    [Fact]
+    public async Task NoTargetRowIsReportedWithoutOperations()
+    {
+        var panel = new FakePanel(A);
+        var results = await Run(panel, new FakeClock(), Row(5));
+        Assert.Equal("対象なし", Assert.Single(results).Outcome); Assert.Empty(panel.Calls);
+    }
+
     private static Task<IReadOnlyList<TrialResult>> Run(FakePanel panel, FakeClock clock, params TrialRow[] rows)
         => new TrialRunner(panel, clock).RunAsync(new Source(rows), "TH999", Ok, CancellationToken.None);
     private sealed class Source(params TrialRow[] rows) : IPointTrialSource

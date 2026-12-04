@@ -20,7 +20,12 @@ public sealed record TrialTransition(TrialField Field, string Before, string Aft
 public sealed record TrialVisual(string Layer, string Part);
 public sealed record TrialRoute(string Name, string Lever, int Direction, string? Destination,
     string OriginLayer, string? CancelLayer, IReadOnlyList<TrialTransition> Evidence,
-    IReadOnlyList<TrialVisual> Lights, IReadOnlyList<TrialVisual> Tracks, string MappingEvidence);
+    IReadOnlyList<TrialVisual> Lights, IReadOnlyList<TrialVisual> Tracks, string MappingEvidence)
+{
+    public int SourcePosition { get; init; } = -1;
+    public string? DestinationLayer { get; init; }
+    public IReadOnlyDictionary<TrialField, string> RequiredStates { get; init; } = new Dictionary<TrialField, string>();
+}
 public sealed record TrialFrame(long Epoch, long Sequence, bool Connected, bool Fresh, bool CableClear,
     IReadOnlyDictionary<TrialField, string> Values)
 {

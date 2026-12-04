@@ -50,19 +50,25 @@ internal static class Program
                 // Open the same method used by the stationary middle-button gesture.
                 typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, null);
                 var trial = (PointTrialWindow)Field(panel, "trialWindow")!;
-                var input = JsonTrialSource.Parse(JsonSerializer.Serialize(await new SyntheticTrialSource().ReadAsync(CancellationToken.None)));
-                typeof(PointTrialWindow).GetField("source", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(trial, input);
-                var station = (ComboBox)Field(trial, "station")!;
-                station.ItemsSource = new[] { SyntheticTrialSource.Station }; station.SelectedIndex = 0;
-                ((Button)Field(trial, "start")!).IsEnabled = true;
+                var paste = (TextBox)Field(trial, "paste")!;
+                paste.Text = "TH999\t1\tTH999_1R\t\t\t21R\nTH999\t1\t\tなし\tTH999_2R\t22R";
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "paste does not start or enable sending");
+                ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
+                paste.AppendText("\n");
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "editing invalidates validation");
+                ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Execute(trial, visualNg: false);
+                simulation.ResetPoints();
+                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
+                ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await Execute(trial, visualNg: true);
                 heartbeat.Stop();
                 // A window without a panel or input cannot start.
                 var ordinary = new PointTrialWindow(null);
                 Check(!((Button)Field(ordinary, "start")!).IsEnabled, "missing panel has no trial sender");
                 ordinary.Close();
-                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, two-route row, duplicate row, OK/NG and recovery.");
+                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, TSV paste/validation/edit invalidation, duplicate No and sparse route slot, OK/NG and recovery.");
                 result = 0;
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
@@ -97,7 +103,7 @@ internal static class Program
         Check(!window.IsRunning, "run completed");
         Check(decisions == 2, "both source rows reached visual judgment");
         var rows = ((IEnumerable)((DataGrid)Field(window, "results")!).ItemsSource).Cast<object>().ToArray();
-        Check(rows.Length == 3, "duplicate route occurrences retained");
+        Check(rows.Length == 2, "both pasted rows retained");
         Check(rows.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")), "visual outcomes retained after recovery");
         Check(rows.All(r => !r.GetType().GetProperty("理由")!.GetValue(r)!.ToString()!.Contains("復旧未確認")), "recovery confirmed");
     }
