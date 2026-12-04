@@ -28,6 +28,7 @@ internal static class Program
         var app = new Application();
         var client = new ReceiveClient();
         var panel = new SvgTestWindow(Path.GetFullPath(args[0]), client, debugMode: false);
+        var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         panel.Loaded += async (_, _) =>
         {
             try
@@ -43,7 +44,6 @@ internal static class Program
                 await connection.StartAsync();
                 typeof(ReceiveClient).GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(client, connection);
                 var simulation = server.Services.GetRequiredService<TrialSimulation>();
-                var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
                 heartbeat.Tick += (_, _) => { client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals); };
                 heartbeat.Start();
                 await Until(() => Field(panel, "document") != null && client.State.HasCurrentScheduledData);
@@ -51,6 +51,11 @@ internal static class Program
                 typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, null);
                 var trial = (PointTrialWindow)Field(panel, "trialWindow")!;
                 var controller = (SvgPanelController)Field(panel, "controller")!;
+                // Hosted Windows runners have no audio device. Test sound requests without native playback/modal errors.
+                var playSound = (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), panel,
+                    typeof(SvgTestWindow).GetMethod("PlayOperationSound", BindingFlags.Instance | BindingFlags.NonPublic)!);
+                controller.SoundRequested -= playSound;
+                var soundRequests = new List<string>(); controller.SoundRequested += soundRequests.Add;
                 var document = (SvgPanelDocument)Field(panel, "document")!;
                 var squareDestination = document.Layers.Single(l => l.Label == "TH999_2P");
                 Check(!controller.HasReceivedOperation(squareDestination), "square destination is inactive before origin");
@@ -79,7 +84,7 @@ internal static class Program
                 result = 0;
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
-            finally { panel.Close(); await client.DisposeAsync(); app.Shutdown(result); }
+            finally { heartbeat.Stop(); panel.Close(); await client.DisposeAsync(); app.Shutdown(result); }
         };
         app.Run(panel);
         return result;
@@ -107,9 +112,10 @@ internal static class Program
             }
             await Task.Delay(20);
         }
+        var rows = (((DataGrid)Field(window, "results")!).ItemsSource as IEnumerable)?.Cast<object>().ToArray() ?? Array.Empty<object>();
+        Console.WriteLine($"Synthetic UI run: NG={visualNg}, judgments={decisions}, progress={((TextBlock)Field(window, "progress")!).Text}, results={JsonSerializer.Serialize(rows)}");
         Check(!window.IsRunning, "run completed");
         Check(decisions == 2, "both source rows reached visual judgment");
-        var rows = ((IEnumerable)((DataGrid)Field(window, "results")!).ItemsSource).Cast<object>().ToArray();
         Check(rows.Length == 2, "both pasted rows retained");
         Check(rows.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")), "visual outcomes retained after recovery");
         Check(rows.All(r => !r.GetType().GetProperty("理由")!.GetValue(r)!.ToString()!.Contains("復旧未確認")), "recovery confirmed");
