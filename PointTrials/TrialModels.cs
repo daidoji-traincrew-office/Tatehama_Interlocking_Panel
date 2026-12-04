@@ -20,7 +20,11 @@ public sealed record TrialRow(int SourceRow, string Station, string Number, IRea
     public string? PreflightError { get; init; }
     public IReadOnlyList<TrialSkip> Skipped { get; init; } = Array.Empty<TrialSkip>();
 }
-public sealed record TrialSkip(string Route, int Position, string Reason, string Outcome = "未実行");
+public sealed record TrialSkip(string Route, int Position, string Reason, string Outcome = "未実行")
+{
+    public const string GuidanceOutcome = "Skip";
+    public const string GuidanceReason = "誘導進路：未実施・サーバー側対応待ち（OK/NG判定なし）";
+}
 public sealed record TrialField(string Collection, string Name, string Property);
 public sealed record TrialTransition(TrialField Field, string Before, string After)
 {

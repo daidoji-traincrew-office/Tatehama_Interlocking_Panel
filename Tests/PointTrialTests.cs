@@ -455,6 +455,28 @@ public class PointTrialTests
         Assert.DoesNotContain("set:" + A.Name, panel.Calls);
     }
 
+    [Fact]
+    public async Task AllPolicySkipsRetainDuplicatesWithoutConnectionSessionOrJudgment()
+    {
+        var panel = new FakePanel { CanOperate = false };
+        var row = Row(7) with { Skipped = new[] { new TrialSkip(B.Name, 0, TrialSkip.GuidanceReason, "Skip"), new TrialSkip(A.Name, 2, TrialSkip.GuidanceReason, "Skip") } };
+        var results = await new TrialRunner(panel).RunAsync(new Source(row, row with { SourceRow = 8 }), "TH999", (_, _) => throw new Exception("Skip must not ask for judgment"), CancellationToken.None);
+        Assert.Equal(4, results.Count);
+        Assert.Equal(new[] { A.Name, A.Name, B.Name, B.Name }, results.Select(r => r.Route));
+        Assert.All(results, r => { Assert.Equal("Skip", r.Outcome); Assert.Null(r.VisualOk); Assert.Null(r.LightChanged); Assert.Null(r.TrackChanged); });
+        Assert.Empty(panel.Calls);
+        Assert.Equal(0, panel.Sessions);
+    }
+    [Fact]
+    public async Task PolicySkipAndOtherUnexecutedReasonsStaySeparateFromNormalJudgment()
+    {
+        var panel = new FakePanel(A);
+        var results = await Run(panel, new FakeClock(), Row(1, A) with { Skipped = new[] {
+            new TrialSkip(B.Name, 1, TrialSkip.GuidanceReason, "Skip"), new TrialSkip(C.Name, 2, "設備対応未確認") } });
+        Assert.Equal(new[] { "OK", "Skip", "未実行" }, results.Select(r => r.Outcome));
+        Assert.Single(panel.Calls, c => c.StartsWith("set:"));
+        Assert.Contains("restore:" + A.Name, panel.Calls);
+    }
     private static Task<IReadOnlyList<TrialResult>> Run(FakePanel panel, FakeClock clock, params TrialRow[] rows)
         => new TrialRunner(panel, clock).RunAsync(new Source(rows), "TH999", Ok, CancellationToken.None);
     private sealed class Source(params TrialRow[] rows) : IPointTrialSource
@@ -481,7 +503,8 @@ public class PointTrialTests
         public Action<TrialRoute>? OnSet;
         public TrialFrame Frame;
         public TrialFrame Current => Frame;
-        public IDisposable? TryBeginTrial(string station) => new NoopSession();
+        public int Sessions;
+        public IDisposable? TryBeginTrial(string station) { Sessions++; return new NoopSession(); }
         private sealed class NoopSession : IDisposable { public void Dispose() { } }
         public event Action<TrialFrame>? Received;
         public FakePanel(params TrialRoute[] routes)

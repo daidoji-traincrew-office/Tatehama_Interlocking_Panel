@@ -40,26 +40,38 @@ public static class TrialTableResolver
             var entries = row.RouteCells.Select((name, slot) => (name, slot)).Where(r => r.name != null).ToArray();
             var targets = row.Points.ToDictionary(p => p.Name, p => p.State, StringComparer.Ordinal);
             var routes = new List<TrialRoute>();
+            var policySkips = new Dictionary<int, TrialSkip>();
             bool stationHasPanel = catalog.PhysicalStation == "" || catalog.PhysicalStation == station
                 || catalog.Origins.Any(o => entries.Any(e => frame.Get("Routes", e.name!, "LeverName") == o.Lever));
             foreach (var (name, slot) in entries)
             {
                 string routeName = name!;
                 void RouteError(string message) => Error($"進路枠{slot + 1} {routeName}：" + message, slot + 3);
+                // Policy is based on formal local master type, before live-state or display checks.
+                // Receipt of a key does not authorize guidance testing or automatically lift this policy.
+                if (master == null) { RouteError("根拠不足：誘導を除外する正式進路種別と設備対応のローカルマスターが必要です"); continue; }
+                var definitions = master.Routes.Where(d => d.Name == routeName).ToArray();
+                if (definitions.Length != 1) { RouteError("マスターの正式進路・直接鎖錠対応が存在しないか重複しています"); continue; }
+                var definition = definitions[0];
+                if (definition.IsGuidance)
+                {
+                    policySkips[slot] = new(routeName, slot, TrialSkip.GuidanceReason + " / " + definition.Evidence, TrialSkip.GuidanceOutcome);
+                    continue;
+                }
+                // An absent target slot must not hide a guidance member of the same physical operation.
+                var dependency = master.CentralPairs.Where(p => p.Source == routeName || p.Target == routeName)
+                    .SelectMany(p => new[] { p.Source, p.Target }).Distinct()
+                    .Select(n => master.Routes.Where(d => d.Name == n).ToArray())
+                    .FirstOrDefault(d => d.Length == 1 && d[0].IsGuidance);
+                if (dependency != null)
+                {
+                    policySkips[slot] = new(routeName, slot, $"不可分なてこなし総括操作：{dependency[0].Name} が {TrialSkip.GuidanceReason} / {dependency[0].Evidence}", TrialSkip.GuidanceOutcome);
+                    continue;
+                }
+                if (definition.Kind == "") { RouteError("正式進路種別が未確認です。誘導の除外を確認できません"); continue; }
                 if (!frame.Connected || !frame.Fresh || !frame.CableClear) { RouteError("現接続の必要データと断芯灯消灯を確認してください"); continue; }
                 if (!stationHasPanel) { RouteError($"対象外：論理駅 {station} の必要盤／遠制操作設備を物理表示元 {catalog.PhysicalStation} で確認できません"); continue; }
-                TrialMasterRoute? definition = null;
-                if (master != null)
-                {
-                    var definitions = master.Routes.Where(d => d.Name == routeName).ToArray();
-                    if (definitions.Length != 1) { RouteError("マスターの正式進路・直接鎖錠対応が存在しないか重複しています"); continue; }
-                    definition = definitions[0];
-                    if (definition.Error != null) { RouteError(definition.Error); continue; }
-                }
-                else if (entries.Length > 1 || targets.Count == 0)
-                {
-                    RouteError(entries.Length > 1 ? "手順不足：複数進路の順序は確定していますが、各進路の転てつ器・信号・軌道の割当根拠が必要です" : "根拠不足：点指定なし進路のラインライト・信号表示灯に対応するマスターが必要です"); continue;
-                }
+                if (definition.Error != null) { RouteError(definition.Error); continue; }
                 string operationRoute = routeName;
                 var pair = master?.CentralPairs.SingleOrDefault(p => p.Target == routeName);
                 TrialMasterRoute? operationDefinition = definition;
@@ -114,7 +126,7 @@ public static class TrialTableResolver
                 { RouteError("当該進路だけを示す正式信号とSVG表示灯の対応がありません。誘導信号を通常信号で代用しません"); continue; }
                 var groupPair = master?.CentralPairs.SingleOrDefault(p => p.Source == operationRoute);
                 var groupDefinitions = groupPair == null ? Array.Empty<TrialMasterRoute>() : master!.Routes.Where(d => d.Name == groupPair.Source || d.Name == groupPair.Target).ToArray();
-                if (groupPair != null && (groupDefinitions.Length != 2 || groupDefinitions.Any(d => d.Error != null)))
+                if (groupPair != null && (groupDefinitions.Length != 2 || groupDefinitions.Any(d => d.Error != null || d.Kind == "")))
                 { RouteError("不可分な総括操作群の復旧対象を確定できません"); continue; }
                 var groupPoints = groupDefinitions.SelectMany(d => d.Points).GroupBy(p => p.Key).ToArray();
                 if (groupPoints.Any(g => g.Select(p => p.Value).Distinct().Count() != 1
@@ -161,7 +173,7 @@ public static class TrialTableResolver
             }
             // Preserve every source slot, including unsupported members; never send an invented sibling operation.
             var skipped = entries.Where(e => !routes.Any(r => r.SourcePosition == e.slot)).Select(e =>
-                new TrialSkip(e.name!, e.slot, string.Join(" / ", rowErrors.Where(x => x.Column == e.slot + 3).Select(x => x.Reason)), stationHasPanel ? "未実行" : "対象外")).ToArray();
+                policySkips.TryGetValue(e.slot, out var policy) ? policy : new TrialSkip(e.name!, e.slot, string.Join(" / ", rowErrors.Where(x => x.Column == e.slot + 3).Select(x => x.Reason)), stationHasPanel ? "未実行" : "対象外")).ToArray();
             errors.AddRange(rowErrors);
             rows.Add(new TrialRow(row.Row, row.Station, row.Number, routes, targets.Keys.ToArray()) { Skipped = skipped, DisplayStation = catalog.PhysicalStation });
         }

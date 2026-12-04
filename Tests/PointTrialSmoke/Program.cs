@@ -93,6 +93,8 @@ internal static class Program
                 await File.WriteAllTextAsync(inputPath, validTsv, new System.Text.UTF8Encoding(true));
                 Check(!((Button)Field(trial, "start")!).IsEnabled, "saving a TSV does not arm or start a trial");
                 await Load();
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "formal master is required even for a single point route");
+                await LoadMaster();
                 Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
                 Check(simulation.Current.Get("PhysicalLevers", "TH999_1", "State") == "1"
                     && simulation.Current.Get("PhysicalLevers", "TH999_2", "State") == "1", "file validation sends no commands");
@@ -117,10 +119,32 @@ internal static class Program
                 client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
                 await File.WriteAllTextAsync(inputPath, "TH999\t2\tTH999_1R\t\tTH999_2R\t22R");
                 await Load();
+                selectedMaster = null; await LoadMaster(); await Load();
                 Check(!((Button)Field(trial, "start")!).IsEnabled, "multi-route row requires individual mapping");
-                await LoadMaster();
+                selectedMaster = masterPath; await LoadMaster();
                 Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
                 await Execute(trial, visualNg: false, expectedDecisions: 2);
+                string rendoPath = Path.Combine(masterPath, "RendoTable", "TH999.csv");
+                string normalRendo = await File.ReadAllTextAsync(rendoPath);
+                await File.WriteAllTextAsync(rendoPath, normalRendo.Replace("出発信号機", "誘導信号機"));
+                int beforeSkip = FixtureHub.CommandCount;
+                await LoadMaster();
+                Check(FixtureHub.CommandCount == beforeSkip, "loading guidance definitions sends nothing");
+                Check(((Button)Field(trial, "start")!).IsEnabled, "all Skip results can be explicitly displayed");
+                ((Button)Field(trial, "start")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => !trial.IsRunning);
+                var skipped = ((IEnumerable)((DataGrid)Field(trial, "results")!).ItemsSource).Cast<object>().ToArray();
+                Check(skipped.Length == 2 && skipped.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == "Skip"), "all guidance slots retained as Skip");
+                Check(FixtureHub.CommandCount == beforeSkip, "all Skip sends zero commands despite complete received equipment");
+                Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 0 / NG 0 / Skip 2"), "Skip excluded from OK and NG counts");
+                Check(!((Button)Field(trial, "ok")!).IsEnabled && !((Button)Field(trial, "ng")!).IsEnabled, "no subjective judgment for Skip");
+                simulation.ResetPoints();
+                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
+                await File.WriteAllTextAsync(rendoPath, normalRendo.Replace("出発信号機", "誘導信号機").Replace("同上", "出発信号機"));
+                await LoadMaster();
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedSkips: 1);
+                Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 1 / NG 0 / Skip 1"), "mixed row separates Skip from successful independent route");
+                await File.WriteAllTextAsync(rendoPath, normalRendo);
                 selectedMaster = null; await LoadMaster();
                 Check(!((Button)Field(trial, "start")!).IsEnabled, "cancelled master selection clears old mapping");
                 selectedMaster = masterPath; await LoadMaster();
@@ -144,7 +168,7 @@ internal static class Program
                 var ordinary = new PointTrialWindow(null);
                 Check(!((Button)Field(ordinary, "start")!).IsEnabled, "missing panel has no trial sender");
                 ordinary.Close();
-                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, local TSV selection/BOM/validation/cancel/read error, duplicate No and sparse route slot, OK/NG and recovery; local master, no-point signal/compound track drawing, ordered multi-route row and epoch invalidation.");
+                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, local TSV selection/BOM/validation/cancel/read error, duplicate No and sparse route slot, OK/NG and recovery; local master, no-point signal/compound track drawing, ordered multi-route row and epoch invalidation; all guidance Skip sends 0 commands, mixed guidance/normal sends only 4 including recovery, separate OK/NG/Skip counts.");
                 result = 0;
                 async Task LoadMaster()
                 {
@@ -166,7 +190,7 @@ internal static class Program
         app.Run(panel);
         return result;
     }
-    private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions = 2)
+    private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions = 2, int expectedSkips = 0)
     {
         int commandsBefore = FixtureHub.CommandCount;
         var start = (Button)Field(window, "start")!;
@@ -193,10 +217,11 @@ internal static class Program
         var rows = (((DataGrid)Field(window, "results")!).ItemsSource as IEnumerable)?.Cast<object>().ToArray() ?? Array.Empty<object>();
         Console.WriteLine($"Synthetic UI run: NG={visualNg}, judgments={decisions}, progress={((TextBlock)Field(window, "progress")!).Text}, results={JsonSerializer.Serialize(rows)}");
         Check(!window.IsRunning, "run completed");
-        Check(FixtureHub.CommandCount - commandsBefore == 8, "two views do not duplicate set/press/release/restore commands");
+        Check(FixtureHub.CommandCount - commandsBefore == expectedDecisions * 4, "two views do not duplicate set/press/release/restore commands");
         Check(decisions == expectedDecisions, "every executable route reached visual judgment");
         Check(rows.Length == 2, "both route results retained");
-        Check(rows.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")), "visual outcomes retained after recovery");
+        Check(rows.Count(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")) == expectedDecisions, "visual outcomes retained after recovery");
+        Check(rows.Count(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == "Skip") == expectedSkips, "guidance never enters subjective judgment");
         Check(rows.All(r => !r.GetType().GetProperty("理由")!.GetValue(r)!.ToString()!.Contains("復旧未確認")), "recovery confirmed");
     }
     public sealed class FixtureHub(TrialSimulation simulation) : Hub

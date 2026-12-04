@@ -19,13 +19,16 @@ public sealed class TrialRunner
         Func<TrialRow, CancellationToken, Task<TrialVisualDecision>> judge, CancellationToken cancel)
     {
         if (running) throw new InvalidOperationException("試験は実行中です");
-        if (!panel.CanOperate) throw new InvalidOperationException("接続を確認してください");
-        using var session = panel.TryBeginTrial(station) ?? throw new InvalidOperationException("他の操作・試験が実行中です");
         running = true;
         var results = new List<TrialResult>();
         try
         {
             var rows = (await source.ReadAsync(cancel)).Where(r => r.Station == station).ToArray();
+            bool hasOperations = rows.Any(r => r.Routes.Count > 0);
+            if (hasOperations && !panel.CanOperate) throw new InvalidOperationException("接続を確認してください");
+            using var session = hasOperations
+                ? panel.TryBeginTrial(station) ?? throw new InvalidOperationException("他の操作・試験が実行中です")
+                : null; // All Skip: report every slot without acquiring control or inspecting live equipment.
             bool stopped = false;
             foreach (var row in rows)
             {

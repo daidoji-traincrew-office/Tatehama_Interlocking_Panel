@@ -12,14 +12,16 @@ public class PastedTrialTableTests
         new[] { new TrialDestination("TH999_1P", "TH999_1P") },
         new[] { new TrialPointLight(Light, Point.Name, 1) },
         new[] { new TrialPointTrack(Track, "TH999_1T", new Dictionary<string, int> { [Point.Name] = 1 }) });
+    private static TrialMaster Master => new(new[] { new TrialMasterRoute("TH999_1R",
+        new Dictionary<string, int> { [Point.Name] = 1 }, new[] { "TH999_1T" }, new[] { "S1" }, "合成マスター", null) { Kind = "出発信号機" } });
     private static TrialFrame Frame => new(1, 1, true, true, true, new Dictionary<TrialField, string> {
-        [Point] = "0", [new("Routes", "TH999_1R", "LeverName")] = "TH999_1",
+        [new("Signals", "S1", "Phase")] = "1", [Point] = "0", [new("Routes", "TH999_1R", "LeverName")] = "TH999_1",
         [new("Routes", "TH999_1R", "LeverState")] = "2", [new("Routes", "TH999_1R", "DestinationButtonName")] = "TH999_1P",
         [new("Routes", "TH999_1R", "IsRouteSecured")] = "0", [new("PhysicalLevers", "TH999_1", "State")] = "1",
         [new("PhysicalButtons", "TH999_1P", "IsRaised")] = "0", [new("TrackCircuits", "TH999_1T", "Lock")] = "false",
         [new("TrackCircuits", "TH999_1T", "On")] = "false" });
     private static TrialResolution Resolve(string input = Input, TrialCatalog? catalog = null, TrialFrame? frame = null)
-        => TrialTableResolver.Resolve(PastedTrialTable.Parse(input), "TH999", frame ?? Frame, catalog ?? Catalog);
+        => TrialTableResolver.Resolve(PastedTrialTable.Parse(input), "TH999", frame ?? Frame, catalog ?? Catalog, Master);
 
     [Fact]
     public void HeaderSparseColumnsAndNoRouteSeparatorsKeepOriginalPositionsAndDuplicates()
@@ -70,13 +72,13 @@ public class PastedTrialTableTests
         var route = rows[0].Routes.Single();
         Assert.Equal(2, route.SourcePosition); Assert.Equal("TH999_1P", route.DestinationLayer);
         Assert.Equal("1", route.RequiredStates[Point]);
-        Assert.Equal(new TrialTransition(new("TrackCircuits", "TH999_1T", "Lock"), "false", "true"), route.Evidence.Single());
+        Assert.Equal(new TrialTransition(new("Signals", "S1", "Phase"), "1", TrialTransition.Proceed), route.Evidence.Single());
         Assert.Equal(Light, route.Lights.Single()); Assert.Equal(Track, route.Tracks.Single());
     }
     [Theory]
-    [InlineData("TH999\t1\tTH999_1R\tTH999_2R\t\t21R", "複数進路")]
-    [InlineData("TH999\t1\tTH999_1R\tTH999_1R\t\t21R", "複数進路")]
-    [InlineData("TH999\t1\tTH999_1R\t\t\t", "ラインライト・信号表示灯")]
+    [InlineData("TH999\t1\tTH999_1R\tTH999_2R\t\t21R", "正式")]
+    [InlineData("TH999\t1\tTH999_1R\tTH999_1R\t\t21R", "操作設備")]
+    [InlineData("TH999\t1\tTH999_1R\t\t\t21N", "全操作後")]
     [InlineData("TH999\t1\tTH999_9R\t\t\t21R", "正式")]
     public void UnresolvedRowsRemainRecordedWithoutBlockingResolvedRows(string input, string reason)
     {

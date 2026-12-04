@@ -14,6 +14,9 @@ namespace Tatehama_Interlocking_Panel.PointTrials;
 public sealed record TrialMasterRoute(string Name, IReadOnlyDictionary<string, int> Points,
     IReadOnlyList<string> Tracks, IReadOnlyList<string> Signals, string Evidence, string? Error)
 {
+    // Formal RendoTable 名称 (including inherited 同上), never inferred from the route name.
+    public string Kind { get; init; } = "";
+    public bool IsGuidance => Kind == "誘導信号機";
     public IReadOnlyList<string> SharedSignals { get; init; } = Array.Empty<string>();
 }
 public sealed record TrialCentralPair(string Source, string Target);
@@ -109,7 +112,7 @@ public sealed record TrialMaster(IReadOnlyList<TrialMasterRoute> Routes)
                 var signalNames = exclusiveSignals.GetValueOrDefault(name) ?? Array.Empty<string>();
                 var sharedSignals = sharedSignalsByRoute.GetValueOrDefault(name) ?? Array.Empty<string>();
                 result.Add(new(name, points, tracks, signalNames,
-                    $"ローカル進路.csv・信号リスト.csv・RendoTable/{table.Key}.csv レコード{line + 1}（配備版は別途照合）", error) { SharedSignals = sharedSignals });
+                    $"ローカル進路.csv・信号リスト.csv・RendoTable/{table.Key}.csv レコード{line + 1}（配備版は別途照合）", error) { Kind = Regex.Replace(kind, @"\s", ""), SharedSignals = sharedSignals });
             }
         }
         return new(result) { CentralPairs = pairs };

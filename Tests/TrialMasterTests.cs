@@ -33,6 +33,70 @@ public class TrialMasterTests
         }
     }
     [Fact]
+    public void FormalKindIsInheritedAndGuidanceIsSkippedEvenWithoutLiveData()
+    {
+        var master = Master;
+        Assert.Equal("出発信号機", master.Routes[1].Kind);
+        Assert.True(master.Routes[2].IsGuidance);
+        var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_3RZ\t\t"), "TH999",
+            Frame with { Connected = false, Fresh = false, CableClear = false, Values = new Dictionary<TrialField, string>() }, Catalog, master);
+        Assert.Empty(result.Errors);
+        var skip = Assert.Single(result.Source!.Rows.Single().Skipped);
+        Assert.Equal("Skip", skip.Outcome);
+        Assert.Contains("未実施・サーバー側対応待ち", skip.Reason);
+        Assert.Empty(result.Source.Rows.Single().Routes);
+    }
+    [Fact]
+    public void GuidanceWithoutZNeverAutoEnablesFromReceivedKeysAndNormalSiblingRemains()
+    {
+        // Fully valid equipment and no Z suffix: only the formal type sets the policy.
+        var master = Master with { Routes = Master.Routes.Select(r => r.Name == "TH999_1R" ? r with { Kind = "誘導信号機", Error = "鎖錠の根拠不足" } : r).ToArray() };
+        var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_1R\t\tTH999_2R\t21R"), "TH999", Frame, Catalog, master);
+        Assert.Empty(result.Errors);
+        Assert.Equal("TH999_2R", Assert.Single(result.Source!.Rows.Single().Routes).Name);
+        Assert.Equal("Skip", Assert.Single(result.Source.Rows.Single().Skipped).Outcome);
+    }
+    [Fact]
+    public void ZSuffixAloneDoesNotMakeGuidance()
+    {
+        var master = Master with { Routes = Master.Routes.Select(r => r.Name == "TH999_1R" ? r with { Name = "TH999_1RZ" } : r).ToArray() };
+        var frame = Frame with { Values = Frame.Values.ToDictionary(p => p.Key.Name == "TH999_1R" ? p.Key with { Name = "TH999_1RZ" } : p.Key, p => p.Value) };
+        var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\tTH999_1RZ\t\t"), "TH999", frame, Catalog, master);
+        Assert.Empty(result.Errors);
+        Assert.Single(result.Source!.Rows.Single().Routes);
+        Assert.Empty(result.Source.Rows.Single().Skipped);
+    }
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void InseparableGuidanceBlocksBothDirectionsEvenWhenSiblingSlotIsAbsent(bool sourceGuidance, bool bothSlots)
+    {
+        var master = Master with {
+            CentralPairs = new[] { new TrialCentralPair("TH999_1R", "TH999_2R") },
+            Routes = Master.Routes.Select(r => r.Name == (sourceGuidance ? "TH999_1R" : "TH999_2R") ? r with { Kind = "誘導信号機" } : r).ToArray()
+        };
+        string cells = bothSlots ? "TH999_1R\tTH999_2R\t" : (sourceGuidance ? "TH999_2R" : "TH999_1R") + "\t\t";
+        var result = TrialTableResolver.Resolve(PastedTrialTable.Parse("TH999\t1\t" + cells), "TH999", Frame, Catalog, master);
+        Assert.Empty(result.Errors);
+        Assert.Empty(result.Source!.Rows.Single().Routes);
+        Assert.Equal(bothSlots ? 2 : 1, result.Source.Rows.Single().Skipped.Count);
+        Assert.All(result.Source.Rows.Single().Skipped, s => Assert.Equal("Skip", s.Outcome));
+        Assert.Contains(result.Source.Rows.Single().Skipped, s => s.Reason.Contains("不可分"));
+    }
+    [Fact]
+    public void MissingOrUnknownFormalKindCannotUseSinglePointFallback()
+    {
+        var table = PastedTrialTable.Parse("TH999\t1\tTH999_2R\t\t\t21R");
+        var noMaster = TrialTableResolver.Resolve(table, "TH999", Frame, Catalog);
+        Assert.Empty(noMaster.Source!.Rows.Single().Routes);
+        Assert.Equal("未実行", Assert.Single(noMaster.Source.Rows.Single().Skipped).Outcome);
+        Assert.Contains(noMaster.Errors, e => e.Reason.Contains("正式進路種別"));
+        var unknown = Master with { Routes = Master.Routes.Select(r => r with { Kind = "" }).ToArray() };
+        Assert.Empty(TrialTableResolver.Resolve(table, "TH999", Frame, Catalog, unknown).Source!.Rows.Single().Routes);
+    }
+    [Fact]
     public void SpacedRendoHeadersAreAcceptedButShiftedColumnsAreRejected()
     {
         var spaced = Table.Replace("名称", "名　　称").Replace("番号", "番　号");
