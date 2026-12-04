@@ -34,7 +34,7 @@ public static class TrialTableResolver
             if (routes.Length == 0) { resolved.Add(new(row.Row, row.Station, row.Number, Array.Empty<TrialRoute>(), row.Points.Select(p => p.Name).ToArray())); continue; }
             if (!frame.Connected || !frame.Fresh || !frame.CableClear) { Error("現接続の必要データと断芯灯消灯を確認してください"); continue; }
             if (routes.Length != 1) { Error("複数進路に対する転てつ器・軌道の割当根拠が現行DTOにありません。行を分解・省略せず停止します"); continue; }
-            if (row.Points.Count == 0) { Error("転てつ器の指定がなく、灯・軌道の対象を一意に解決できません"); continue; }
+            if (row.Points.Count == 0) { Error("進路別のラインライト・信号表示灯の正式な対応と接続版を確認できません（転てつ器が空欄であること自体はエラーではありません）"); continue; }
             var targets = row.Points.ToDictionary(p => p.Name, p => p.State, StringComparer.Ordinal);
             bool missingPoint = false;
             foreach (var p in row.Points) if (frame.Get("Points", p.Name, "State") is not ("0" or "1")) { Error("指定転てつ器が未受信または転換中です", p.Column); missingPoint = true; }
@@ -63,7 +63,7 @@ public static class TrialTableResolver
             var origin = origins[0];
             var route = new TrialRoute(name!, lever, int.Parse(direction), destination == "" ? null : destination, origin.Layer, origin.CancelLayer,
                 evidence, lights.Select(l => l.Visual).Distinct().ToArray(), tracks.Select(t => t.Visual).Distinct().ToArray(),
-                "貼付行の単一進路・指定転てつ器、受信Routes、通常盤controllerの転てつ器表示灯と条件付き軌道描画")
+                "TSV行の単一進路・指定転てつ器、受信Routes、通常盤controllerの転てつ器表示灯と条件付き軌道描画")
             { SourcePosition = slot, DestinationLayer = destination == "" ? null : destinations[0].Layer, RequiredStates = required };
             resolved.Add(new(row.Row, row.Station, row.Number, new[] { route }, row.Points.Select(p => p.Name).ToArray()));
         }

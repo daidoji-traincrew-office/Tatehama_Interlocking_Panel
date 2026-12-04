@@ -76,7 +76,7 @@ public class PastedTrialTableTests
     [Theory]
     [InlineData("TH999\t1\tTH999_1R\tTH999_2R\t\t21R", "複数進路")]
     [InlineData("TH999\t1\tTH999_1R\tTH999_1R\t\t21R", "複数進路")]
-    [InlineData("TH999\t1\tTH999_1R\t\t\t", "転てつ器の指定")]
+    [InlineData("TH999\t1\tTH999_1R\t\t\t", "ラインライト・信号表示灯")]
     [InlineData("TH999\t1\tTH999_9R\t\t\t21R", "正式")]
     public void UnresolvedRowsBlockWholeStation(string input, string reason)
     {
