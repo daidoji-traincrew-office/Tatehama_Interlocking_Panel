@@ -149,7 +149,8 @@ public sealed partial class SvgTestWindow
             if (!CanOperate || owner.closed) return false;
             owner.RefreshTrialPanel();
             var layer = Layer(destinationLayers.GetValueOrDefault(name) ?? name);
-            if (layer == null || !owner.controller.HasReceivedOperation(layer)) return false;
+            // A secured square destination can no longer be pressed, but its owned press still needs release.
+            if (layer == null || (pressed ? !owner.controller.HasReceivedOperation(layer) : !owner.controller.HasTrialDestination(layer, name))) return false;
             var operation = pressed ? owner.controller.CreateOperation(layer, false, false) : releases.GetValueOrDefault(name);
             if (operation == null || operation.Collection != "PhysicalButtons" || operation.Name != name
                 || operation.Payload.GetProperty("IsRaised").GetInt32() != (pressed ? 1 : 0)) return false;
