@@ -138,6 +138,61 @@ public sealed class PointTrialTests
         Assert.Equal(track, result.TrackChanged);
     }
 
+    /// <summary>前進路の解除による軌道表示の消灯を、今回の点灯として数えない。</summary>
+    [Fact]
+    public async Task PreviousRouteTrackTurningOffCannotSatisfyInspection()
+    {
+        var panel = new FakePanel(A) { TrackChanges = false };
+        panel.SetVisuals(false, true);
+        var clock = new FakeClock();
+        clock.OnDelay = () =>
+        {
+            if (clock.Now == TimeSpan.FromSeconds(1)) panel.SetVisuals(true, false);
+        };
+        int judgments = 0;
+        var results = await Run(panel, clock, (_, _) =>
+        {
+            judgments++;
+            return Task.FromResult(new TrialVisualDecision(true, ""));
+        }, Row(1, A));
+
+        var result = Assert.Single(results);
+        Assert.Equal("NG", result.Outcome);
+        Assert.True(result.LightChanged);
+        Assert.False(result.TrackChanged);
+        Assert.Null(result.VisualOk);
+        Assert.Equal(0, judgments);
+    }
+
+    /// <summary>操作前に点灯済みでも、消灯後の再点灯を表示灯と軌道で別々に保持する。</summary>
+    [Fact]
+    public async Task IndependentlyObservedRelightingSatisfiesInspection()
+    {
+        var panel = new FakePanel(A) { LightChanges = false, TrackChanges = false };
+        panel.SetVisuals(true, true);
+        var clock = new FakeClock();
+        clock.OnDelay = () =>
+        {
+            if (clock.Now == TimeSpan.FromSeconds(1)) panel.SetVisuals(false, false);
+            if (clock.Now == TimeSpan.FromSeconds(2)) panel.SetVisuals(true, false);
+            if (clock.Now == TimeSpan.FromSeconds(3)) panel.SetVisuals(false, true);
+        };
+        int judgments = 0;
+        var results = await Run(panel, clock, (_, _) =>
+        {
+            judgments++;
+            Assert.Equal(TimeSpan.FromSeconds(3), clock.Now);
+            return Task.FromResult(new TrialVisualDecision(true, ""));
+        }, Row(1, A));
+
+        var result = Assert.Single(results);
+        Assert.Equal("OK", result.Outcome);
+        Assert.True(result.LightChanged);
+        Assert.True(result.TrackChanged);
+        Assert.True(result.VisualOk);
+        Assert.Equal(1, judgments);
+    }
+
     [Fact]
     public async Task MissingTargetMarksEveryNamedRouteInTheRowAndContinues()
     {
@@ -330,6 +385,14 @@ public sealed class PointTrialTests
             values[new("Routes", route.Name, "IsRouteSecured")] = "1";
             lamp |= LightChanges;
             track |= TrackChanges;
+            Publish();
+        }
+
+        /// <summary>進路の扛上とは独立した盤面表示の遅延変化を再現する。</summary>
+        public void SetVisuals(bool lightOn, bool trackOn)
+        {
+            lamp = lightOn;
+            track = trackOn;
             Publish();
         }
 

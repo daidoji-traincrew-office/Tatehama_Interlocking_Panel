@@ -181,9 +181,11 @@ public sealed class TrialRunner
             ? judgment
             : judgment with { Outcome = "NG", Reason = judgment.Reason + " / 設備の復旧未確認", Restored = false };
 
+        /// <summary>表示灯と軌道回路が消灯から点灯に変わったことを確認する。</summary>
         async Task<RowJudgment> InspectAsync(IReadOnlyDictionary<TrialVisual, string> before, TimeSpan deadline)
         {
             bool lamp = false, track = false;
+            var previous = before;
             // 扛上・信号現示・軌道表示は別々に届くため、操作後の同じ期限内で変化を保持する。
             while (clock.Now < deadline)
             {
@@ -192,17 +194,20 @@ public sealed class TrialRunner
                 var after = await panel.CaptureAsync(cancel);
                 EnsureConnection();
                 if (clock.Now >= deadline) break;
-                lamp |= after.Any(p => (p.Key.Part is "OtherLight" or "AcrylicLight")
-                    && p.Value != "0" && before.TryGetValue(p.Key, out var old) && old == "0");
-                track |= after.Any(p => p.Key.Part == "TrackLight"
-                    && before.TryGetValue(p.Key, out var old) && old != p.Value);
+                foreach (var (part, state) in after)
+                {
+                    if (state == "0" || !previous.TryGetValue(part, out var old) || old != "0") continue;
+                    lamp |= part.Part is "OtherLight" or "AcrylicLight";
+                    track |= part.Part == "TrackLight";
+                }
+                previous = after;
                 if (lamp && track) break;
                 await clock.DelayAsync(cancel);
             }
             if (!lamp || !track)
             {
-                string missing = !lamp && !track ? "表示灯の点灯・軌道回路の表示変化"
-                    : !lamp ? "表示灯の点灯" : "軌道回路の表示変化";
+                string missing = !lamp && !track ? "表示灯・軌道回路の点灯"
+                    : !lamp ? "表示灯の点灯" : "軌道回路の点灯";
                 return new("NG", $"{missing}を確認できない", lamp, track);
             }
 
