@@ -1,53 +1,38 @@
-#nullable enable
+﻿#nullable enable
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Tatehama_Interlocking_Panel.Communication;
 
 namespace Tatehama_Interlocking_Panel.PointTrials;
 
-// The source boundary deliberately has no Sheets URL, credentials or network implementation.
+/// <summary>試験順序を実行器へ渡す入力元。</summary>
 public interface IPointTrialSource
 {
     Task<IReadOnlyList<TrialRow>> ReadAsync(CancellationToken cancellationToken);
 }
-public sealed record TrialRow(int SourceRow, string Station, string Number, IReadOnlyList<TrialRoute> Routes,
-    IReadOnlyList<string> ControlledPoints)
+/// <summary>元の順序と駅を保持する試験行。</summary>
+public sealed record TrialRow(int SourceRow, string Station, string Number, IReadOnlyList<TrialRoute> Routes)
 {
     public string DisplayStation { get; init; } = "";
-    public string? PreflightError { get; init; }
     public IReadOnlyList<TrialSkip> Skipped { get; init; } = Array.Empty<TrialSkip>();
 }
-public sealed record TrialSkip(string Route, int Position, string Reason, string Outcome = "未実行")
-{
-    public const string GuidanceOutcome = "Skip";
-    public const string GuidanceReason = "誘導進路：未実施・サーバー側対応待ち（OK/NG判定なし）";
-}
+/// <summary>設備対応を解決できなかった元の進路枠。</summary>
+public sealed record TrialSkip(string Route, int Position, string Reason);
+/// <summary>受信設備のプロパティを識別する。</summary>
 public sealed record TrialField(string Collection, string Name, string Property);
-public sealed record TrialTransition(TrialField Field, string Before, string After)
-{
-    public const string Proceed = "SignalProceed";
-    public bool Matches(string? value) => After == Proceed
-        ? Field.Collection == "Signals" && Field.Property == "Phase" && value is "2" or "3" or "4" or "5"
-        : value == After;
-}
+/// <summary>盤とレイヤー内の表示部品を識別する。</summary>
 public sealed record TrialVisual(string Layer, string Part, string View = "");
+/// <summary>受信進路に対応する通常盤の操作設備。</summary>
 public sealed record TrialRoute(string Name, string Lever, int Direction, string? Destination,
-    string OriginLayer, string? CancelLayer, IReadOnlyList<TrialTransition> Evidence,
-    IReadOnlyList<TrialVisual> Lights, IReadOnlyList<TrialVisual> Tracks, string MappingEvidence)
+    string OriginLayer, string? CancelLayer)
 {
-    public string OperationRoute { get; init; } = Name;
     public string OriginView { get; init; } = "";
     public string DestinationView { get; init; } = "";
-    public IReadOnlyList<TrialTransition> Corroboration { get; init; } = Array.Empty<TrialTransition>();
-    public IReadOnlyDictionary<TrialField, string> RestoreStates { get; init; } = new Dictionary<TrialField, string>();
-    public IReadOnlyList<TrialVisual> RequiredLights { get; init; } = Array.Empty<TrialVisual>();
     public int SourcePosition { get; init; } = -1;
     public string? DestinationLayer { get; init; }
-    public IReadOnlyDictionary<TrialField, string> RequiredStates { get; init; } = new Dictionary<TrialField, string>();
 }
+/// <summary>接続と設備状態を同じ受信時点で保持する。</summary>
 public sealed record TrialFrame(long Epoch, long Sequence, bool Connected, bool Fresh, bool CableClear,
     IReadOnlyDictionary<TrialField, string> Values)
 {
@@ -66,15 +51,14 @@ public sealed record TrialVisualDecision(bool Ok, string Reason);
 public interface ITrialPanel
 {
     bool CanOperate { get; }
-    IDisposable? TryBeginTrial(string station);
+    IDisposable? TryBeginTrial(string station, IReadOnlyList<TrialRoute> routes);
     TrialFrame Current { get; }
     event Action<TrialFrame>? Received;
     string? Validate(TrialRoute route);
-    bool HasCurrentVisuals(IEnumerable<TrialVisual> parts) => true;
     Task<bool> OperateAsync(TrialRoute route, bool restore, CancellationToken cancellationToken);
     Task<bool> ButtonAsync(string name, bool pressed, CancellationToken cancellationToken);
-    // Captures actual rendered parts, not XML or mutable SvgLayerState references.
-    Task<IReadOnlyDictionary<TrialVisual, string>> CaptureAsync(IEnumerable<TrialVisual> parts, CancellationToken cancellationToken);
+    /// <summary>現在表示している盤の受信状態から表示灯と軌道表示の状態を取得する。</summary>
+    Task<IReadOnlyDictionary<TrialVisual, string>> CaptureAsync(CancellationToken cancellationToken);
 }
 public interface ITrialClock
 {

@@ -1,17 +1,16 @@
-#nullable enable
+﻿#nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
-using System.Text.Json;
-using Tatehama_Interlocking_Panel.PointTrials;
 using Tatehama_Interlocking_Panel.Communication;
+using Tatehama_Interlocking_Panel.PointTrials;
 
 namespace Tatehama_Interlocking_Panel.Svg;
 
 public sealed partial class SvgPanelController
 {
-    // Square destination press becomes available only after its origin is selected.
-    // Preflight checks its binding and received state without requiring a current press action.
+    /// <summary>発点選択前でも着点ボタンの対応付けと受信状態を確認する。</summary>
     public bool HasTrialDestination(SvgPart layer, string button)
     {
         if (layer == null || !values.TryGetValue("PhysicalButtons/" + button, out var value)
@@ -20,21 +19,44 @@ public sealed partial class SvgPanelController
         return !IsIlluminatedLayer(layer) && labels[layer].Contains("Button") && GetEquipmentName(layer) == button;
     }
 
-    // Read-only catalog built from the same equipment resolution and branch syntax as rendering.
-    public TrialCatalog GetTrialCatalog(ReceiveSnapshot snapshot)
+    /// <summary>受信反映後の盤面から、表示灯と軌道表示の状態を取得する。</summary>
+    public IReadOnlyDictionary<TrialVisual, string> GetTrialObservationStates()
     {
-        var signalNames = new HashSet<string>(StringComparer.Ordinal);
-        var signalLights = new List<TrialSignalLight>();
-        var overriddenLights = new HashSet<string>(StringComparer.Ordinal);
-        var lampData = Property(snapshot.Data, "Lamps");
-        if (lampData.ValueKind == JsonValueKind.Object)
-            foreach (var lamp in lampData.EnumerateObject())
-                if (lamp.Value.ValueKind is JsonValueKind.True or JsonValueKind.False) overriddenLights.Add(lamp.Name);
-        if (snapshot.Signals.ValueKind == JsonValueKind.Array)
-            foreach (var signal in snapshot.Signals.EnumerateArray())
-                if (Text(signal, "Name") is string signalName) { overriddenLights.Add(signalName); signalNames.Add(signalName); }
+        var result = new Dictionary<TrialVisual, string>();
+        for (int index = 0; index < document.Layers.Count; index++)
+        {
+            var layer = document.Layers[index];
+            if (IsCableFailure(GetEquipmentName(layer))) continue;
+            var state = document.GetState(layer);
+            foreach (var part in document.GetOperations(layer))
+            {
+                int value = part.Label switch
+                {
+                    "OtherLight" => state.OtherLight,
+                    "AcrylicLight" => state.AcrylicLight,
+                    "TrackLight" => state.TrackLight,
+                    _ => -1
+                };
+                if (value >= 0 && IsTrialObservationVisible(part))
+                    result.TryAdd(new(index.ToString(CultureInfo.InvariantCulture), part.Label), value.ToString(CultureInfo.InvariantCulture));
+            }
+        }
+        return result;
+    }
+
+    /// <summary>実描画があり、親を含めて表示されている観測部品か確認する。</summary>
+    private static bool IsTrialObservationVisible(SvgPart part)
+    {
+        if (part.Drawing == null || part.Drawing.Bounds.IsEmpty || part.Drawing.Bounds.Width <= 0 || part.Drawing.Bounds.Height <= 0) return false;
+        for (var current = part; current != null; current = current.Parent)
+            if (!current.Visible || current.InitialOpacity <= 0) return false;
+        return true;
+    }
+
+    /// <summary>描画と同じ設備名解決で発点と着点の操作対象を列挙する。</summary>
+    public TrialCatalog GetTrialCatalog()
+    {
         var origins = new List<TrialOrigin>(); var destinations = new List<TrialDestination>();
-        var lights = new List<TrialPointLight>(); var tracks = new List<TrialPointTrack>();
         foreach (var layer in document.Layers)
         {
             if (string.IsNullOrEmpty(layer.Label) || document.Layers.Count(l => l.Label == layer.Label) != 1) continue;
@@ -56,33 +78,7 @@ public sealed partial class SvgPanelController
             }
             else if (parts.Contains("Button") && !IsIlluminatedLayer(layer) && values.ContainsKey("PhysicalButtons/" + name))
                 destinations.Add(new(layer.Label, name));
-            if (signalNames.Contains(name))
-                foreach (var part in new[] { "OtherLight", "AcrylicLight" })
-                    if (document.GetOperations(layer).Any(p => p.Label == part)) signalLights.Add(new(new(layer.Label, part), name));
-            if (!overriddenLights.Contains(name) && TryPointCondition(name, out string point, out int state) && values.ContainsKey("Points/" + point))
-                foreach (var part in new[] { "OtherLight", "AcrylicLight" })
-                    if (document.GetOperations(layer).Count(p => p.Label == part) > 0)
-                        lights.Add(new(new(layer.Label, part), point, state));
-            if (!document.GetOperations(layer).Any(p => p.Label == "TrackLight")) continue;
-            if (TryTrack(name, out var plainTrack, true))
-            {
-                if (Text(plainTrack, "Name") is string plainName) tracks.Add(new(new(layer.Label, "TrackLight"), plainName, new Dictionary<string, int>()));
-                continue;
-            }
-            int condition = name.LastIndexOf("_W", StringComparison.Ordinal);
-            if (condition < 0 || !TryTrack(name[..condition], out var track, true)) continue;
-            var match = trackPointConditions.Match(name[(condition + 1)..]);
-            if (!match.Success || Text(track, "Name") is not string trackName) continue;
-            var conditions = new Dictionary<string, int>(StringComparer.Ordinal);
-            var pointNumbers = match.Groups["point"].Captures; var states = match.Groups["state"].Captures;
-            bool valid = true;
-            for (int i = 0; i < pointNumbers.Count; i++)
-            {
-                string key = name[..name.IndexOf('_')] + "_W" + pointNumbers[i].Value.TrimEnd('_');
-                if (!values.ContainsKey("Points/" + key) || !conditions.TryAdd(key, states[i].Value == "N" ? 0 : 1)) valid = false;
-            }
-            if (valid) tracks.Add(new(new(layer.Label, "TrackLight"), trackName, conditions));
         }
-        return new(origins, destinations, lights, tracks) { Signals = signalLights };
+        return new(origins, destinations);
     }
 }

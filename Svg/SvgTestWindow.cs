@@ -295,9 +295,10 @@ namespace Tatehama_Interlocking_Panel.Svg
         private void OperatePanel(object sender, MouseButtonEventArgs e)
         {
             if (e.ChangedButton != MouseButton.Left && e.ChangedButton != MouseButton.Right) return;
-            if (closing || pressedLayer != null || document == null || TrialRunning) return;
+            if (closing || pressedLayer != null || document == null) return;
             var layer = image.HitTestLayer(e.GetPosition(image));
             if (layer == null) return;
+            if (controller.IsTrialInputBlocked(layer, client.IsTrialEquipment)) return;
             layers.SelectedItem = layer;
             bool right = e.ChangedButton == MouseButton.Right;
             if (!debugMode)

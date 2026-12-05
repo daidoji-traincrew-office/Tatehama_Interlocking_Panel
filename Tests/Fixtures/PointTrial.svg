@@ -8,10 +8,10 @@
 <g inkscape:groupmode="layer" inkscape:label="TH999_2R" id="TH999_2R"><g inkscape:label="SquareButton"><rect x="310" y="185" width="40" height="35" fill="#888"/><rect x="315" y="190" width="30" height="25" fill="#aaa" inkscape:label="ButtonLamp"/></g></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_2P" id="TH999_2P"><g inkscape:label="SquareButton"><rect x="410" y="185" width="40" height="35" fill="#888"/><rect x="415" y="190" width="30" height="25" fill="#aaa" inkscape:label="ButtonLamp"/></g></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_CANCEL" id="TH999_CANCEL"><g inkscape:label="SquareButton"><rect x="560" y="185" width="40" height="35" fill="#888"/><rect x="565" y="190" width="30" height="25" fill="#aaa" inkscape:label="ButtonLamp"/></g></g>
-<g inkscape:groupmode="layer" inkscape:label="TH999_W21_R" id="TH999_W21_R"><circle cx="100" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_DEMO1" id="TH999_DEMO1"><circle cx="100" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_1T_W21R" id="TH999_1T_W21R"><rect x="70" y="280" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
 <text x="70" y="325" fill="white" font-size="16">合成進路 1R / 軌道 1T</text>
-<g inkscape:groupmode="layer" inkscape:label="TH999_W22_R" id="TH999_W22_R"><circle cx="340" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_DEMO2" id="TH999_DEMO2"><circle cx="340" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_2T_W22R" id="TH999_2T_W22R"><rect x="310" y="280" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
 <text x="310" y="325" fill="white" font-size="16">合成進路 2R / 軌道 2T</text>
 <g inkscape:groupmode="layer" inkscape:label="TH999_CABLE-FAILURE" id="TH999_CABLE-FAILURE"><circle cx="710" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
@@ -19,4 +19,7 @@
 <g inkscape:groupmode="layer" inkscape:label="TH999_SIGNAL_2" id="S2"><circle cx="420" cy="130" r="14" fill="#333" inkscape:label="OtherLight"/></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_1T" id="T1"><rect x="70" y="350" width="80" height="14" fill="#333" inkscape:label="TrackLight"/><rect x="160" y="350" width="80" height="14" fill="#333" inkscape:label="TrackLight"/></g>
 <g inkscape:groupmode="layer" inkscape:label="TH999_2T" id="T2"><rect x="310" y="350" width="170" height="14" fill="#333" inkscape:label="TrackLight"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_81" id="TH999_81"><rect x="620" y="280" width="60" height="60" fill="#555" inkscape:label="KeyLever_Plate_LR"/><rect x="645" y="285" width="10" height="50" fill="#ddd" inkscape:label="KeyLever_Handle"/><rect x="642" y="300" width="16" height="5" fill="#aaa" inkscape:label="KeyLever_Key"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_90" id="TH999_90"><rect x="620" y="170" width="60" height="60" fill="#555" inkscape:label="Lever_Plate_LNR"/><rect x="645" y="175" width="10" height="50" fill="#ddd" inkscape:label="Lever_Handle"/></g>
+<g inkscape:groupmode="layer" inkscape:label="TH999_90P" id="TH999_90P"><rect x="710" y="185" width="35" height="35" fill="#ddd" inkscape:label="Button"/></g>
 </svg>

@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Threading;
@@ -47,8 +48,8 @@ public sealed class ReceiveClient : IAsyncDisposable
     private TrialSession? _trialSession;
     public bool IsTrialRunning { get { lock (_trialLock) return _trialSession != null; } }
 
-    /// <summary>同じ接続を使う全盤で試験と手動操作を排他する。</summary>
-    public TrialSession? TryBeginTrial()
+    /// <summary>試験の二重実行を防ぎ、対象のてこと着点だけ手動操作を制限する。</summary>
+    public TrialSession? TryBeginTrial(IEnumerable<string> levers, IEnumerable<string> buttons)
     {
         if (!_operations.Wait(0)) return null;
         try
@@ -56,21 +57,31 @@ public sealed class ReceiveClient : IAsyncDisposable
             lock (_trialLock)
             {
                 if (_trialSession != null || !IsConnected || _disposed) return null;
-                return _trialSession = new TrialSession(this, _connection!, State.ConnectionEpoch);
+                return _trialSession = new TrialSession(this, _connection!, State.ConnectionEpoch, levers, buttons);
             }
         }
         finally { _operations.Release(); }
     }
+    /// <summary>同じ接続世代の対象設備に限って試験操作を送る。</summary>
     public sealed class TrialSession : IDisposable
     {
         private readonly ReceiveClient owner;
         internal readonly HubConnection Connection;
         internal readonly long Epoch;
-        internal TrialSession(ReceiveClient owner, HubConnection connection, long epoch)
-        { this.owner = owner; Connection = connection; Epoch = epoch; }
+        private readonly HashSet<(string Collection, string Name)> equipment = new();
+        internal TrialSession(ReceiveClient owner, HubConnection connection, long epoch, IEnumerable<string> levers, IEnumerable<string> buttons)
+        {
+            this.owner = owner; Connection = connection; Epoch = epoch;
+            foreach (string lever in levers) equipment.Add(("PhysicalLevers", lever));
+            foreach (string button in buttons) equipment.Add(("PhysicalButtons", button));
+        }
+        internal bool Contains(string collection, string name) => equipment.Contains((collection, name));
         public Task<bool> SendAsync(PanelOperation operation, CancellationToken token) => owner.SendCoreAsync(operation, token, this);
         public void Dispose() { lock (owner._trialLock) if (ReferenceEquals(owner._trialSession, this)) owner._trialSession = null; }
     }
+    /// <summary>実行中の試験が使用するてこ・着点かを返す。</summary>
+    public bool IsTrialEquipment(string collection, string name)
+    { lock (_trialLock) return _trialSession?.Contains(collection, name) == true; }
     public Task<bool> SendOperationAsync(PanelOperation operation) => SendCoreAsync(operation, CancellationToken.None, null);
     public Task<bool> SendOperationAsync(PanelOperation operation, CancellationToken cancellationToken)
         => SendCoreAsync(operation, cancellationToken, null);
@@ -82,8 +93,10 @@ public sealed class ReceiveClient : IAsyncDisposable
         bool Allowed()
         {
             lock (_trialLock) return !_disposed && connection?.State == HubConnectionState.Connected
-                && ReferenceEquals(connection, _connection) && ReferenceEquals(_trialSession, trial)
-                && (trial == null || (ReferenceEquals(trial.Connection, connection) && trial.Epoch == State.ConnectionEpoch));
+                && ReferenceEquals(connection, _connection)
+                && (trial == null ? _trialSession?.Contains(operation.Collection, operation.Name) != true
+                    : ReferenceEquals(_trialSession, trial) && trial.Contains(operation.Collection, operation.Name)
+                        && ReferenceEquals(trial.Connection, connection) && trial.Epoch == State.ConnectionEpoch);
         }
         if (!Allowed()) return false;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _cancellation?.Token ?? CancellationToken.None);
