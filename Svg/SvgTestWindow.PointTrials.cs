@@ -46,13 +46,14 @@ public sealed partial class SvgTestWindow
         private (TrialRoute Route, bool IsSquare)? pendingDestination;
         public string Station { get; }
 
-        /// <summary>開いている通常盤の駅を取得する。</summary>
+        /// <summary>開いている通常盤の駅と、そこから扱える遠制駅を取得する。</summary>
         public IReadOnlyList<string> OpenStations
         {
             get
             {
                 var panels = OpenPanels();
                 return panels.Select(window => window.trialPhysicalStation)
+                    .Concat(panels.SelectMany(window => window.controller.TrialRemoteStations))
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             }
         }
@@ -157,11 +158,13 @@ public sealed partial class SvgTestWindow
             !window.closed && !window.closing && !window.debugMode && window.IsVisible
             && window.controller != null && ReferenceEquals(window.client, client)).ToArray();
 
-        /// <summary>選択駅の通常盤の駅番号を取得する。</summary>
+        /// <summary>選択駅の通常盤を優先し、なければ遠制てこがある盤の駅を取得する。</summary>
         private static string? FindDisplayStation(IReadOnlyList<SvgTestWindow> panels, string station)
         {
             var comparer = StringComparer.OrdinalIgnoreCase;
-            return panels.FirstOrDefault(window => comparer.Equals(window.trialPhysicalStation, station))?.trialPhysicalStation;
+            return (panels.FirstOrDefault(window => comparer.Equals(window.trialPhysicalStation, station))
+                ?? panels.FirstOrDefault(window => window.controller.TrialRemoteStations.Contains(station, comparer)))
+                ?.trialPhysicalStation;
         }
 
         /// <summary>操作盤と表示盤を含む、試験対象駅を扱う通常盤を取得する。</summary>
