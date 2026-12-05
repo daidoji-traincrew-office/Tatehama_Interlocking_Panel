@@ -1,4 +1,6 @@
 ﻿using System.Text.Json;
+using NAudio.Wave;
+using Tatehama_Interlocking_Panel;
 using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -20,6 +22,7 @@ using Tatehama_Interlocking_Panel.Svg;
 /// <summary>ローカルSignalR、通常SVG盤、試験窓の操作と復旧を通して確認する。</summary>
 internal static class Program
 {
+    private static readonly Dictionary<PointTrialWindow, List<SilentOutput>> trialOutputs = new();
     /// <summary>合成SVGを操作盤と表示盤に分け、通常接続の試験を実行する。</summary>
     [STAThread]
     private static int Main(string[] args)
@@ -117,6 +120,8 @@ internal static class Program
                 trial = await Open("TH999\t2\tTH999_2R\t\tTH999_1R\t21N\t22N");
                 await Execute(trial, visualNg: true, expectedDecisions: 1, expectedCommands: 8, expectedOutcomes: new[] { "NG", "NG" });
                 Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 0 / NG 2"), "one row judgment is retained on both routes");
+                Reset();
+                await CheckCancellationSound(trial);
                 Reset();
 
                 // 既出進路も連続進路の操作対象に残し、初回の進路だけを検査する。
@@ -274,7 +279,7 @@ internal static class Program
                 await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" });
                 trial.Close();
 
-                Console.WriteLine("PASS: local SignalR transport, split SVG views, bundled TSV/BOM/read/syntax validation, duplicate No/sparse slots, exact received route mapping, inventory lamps/tracks independent of point expectations, one judgment per first-occurrence row, mixed/duplicate-only operations and separate totals, sorted named results including failures, optional NG reason, selective manual input restriction, automatic/manual station control, stations without central control, recovery, duplicate ownership, reload and panel reopening during visual judgment, repeated same-station runs, retained trial windows after panel reopening.");
+                Console.WriteLine("PASS: local SignalR transport, split SVG views, bundled TSV/BOM/read/syntax validation, duplicate No/sparse slots, exact received route mapping, inventory lamps/tracks independent of point expectations, one judgment per first-occurrence row, mixed/duplicate-only operations and separate totals, sorted named results including failures, optional NG reason, selective manual input restriction, automatic/manual station control, stations without central control, recovery, duplicate ownership, reload and panel reopening during visual judgment, repeated same-station runs, retained trial windows after panel reopening, and silent 630Hz visual judgment loop/end on OK/NG/cancellation.");
                 result = 0;
 
                 /// <summary>操作盤を開き直し、共有試験窓から参照できるようにする。</summary>
@@ -289,7 +294,7 @@ internal static class Program
                     await Until(() => Field(panel, "document") != null && Field(panel, "loadCancellation") == null);
                 }
 
-                /// <summary>共有試験窓を開く。</summary>
+                /// <summary>無音の音声出力を所有する共有試験窓を開く。</summary>
                 async Task<PointTrialWindow> Open(string? text)
                 {
                     openTrial?.Close();
@@ -299,7 +304,13 @@ internal static class Program
                     var adapter = (ITrialPanel)Activator.CreateInstance(adapterType,
                         BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
                         new object[] { client, (Func<IReadOnlyList<SvgTestWindow>>)(() => peers.ToArray()), "TH999" }, null)!;
-                    var window = new PointTrialWindow(adapter, dataDirectory);
+                    var outputs = new List<SilentOutput>();
+                    var audio = (AudioPlayer)Activator.CreateInstance(typeof(AudioPlayer),
+                        BindingFlags.Instance | BindingFlags.NonPublic, null,
+                        new object[] { (Func<IWavePlayer>)(() => { var output = new SilentOutput(); outputs.Add(output); return output; }) }, null)!;
+                    var window = (PointTrialWindow)Activator.CreateInstance(typeof(PointTrialWindow),
+                        BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { adapter, dataDirectory, audio }, null)!;
+                    trialOutputs.Add(window, outputs);
                     openTrial = window;
                     window.Show();
                     await Until(() => !window.IsLoading && (((TextBlock)Field(window, "fileName")!).Text.Length > 0 || ((TextBox)Field(window, "errors")!).Text.Length > 0));
@@ -327,6 +338,8 @@ internal static class Program
     private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions, int expectedCommands, string[] expectedOutcomes, Func<Task>? afterStart = null, Func<Task>? atJudgment = null)
     {
         int commandsBefore = FixtureHub.CommandCount;
+        var outputs = trialOutputs[window];
+        int soundsBefore = outputs.Count;
         ((Button)Field(window, "start")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (afterStart != null) await afterStart();
         int decisions = 0;
@@ -338,9 +351,18 @@ internal static class Program
             if (ok.IsEnabled && Field(window, "judgment") is object currentJudgment && !ReferenceEquals(lastJudgment, currentJudgment))
             {
                 lastJudgment = currentJudgment;
+                int loopIndex = soundsBefore + decisions * 2;
+                Check(outputs.Count == loopIndex + 1 && !outputs[loopIndex].Disposed, "one buzzer starts per visual judgment");
+                CheckSound(outputs[loopIndex], "bz_630Hz_loop.wav", true);
                 if (decisions == 0 && atJudgment != null) await atJudgment();
+                Check(outputs.Count == loopIndex + 1 && !outputs[loopIndex].Disposed, "reload and panel changes retain the same buzzer");
                 // NG理由は空欄でも判定を完了できる。
                 ((Button)Field(window, visualNg ? "ng" : "ok")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => outputs.Count > loopIndex + 1);
+                Check(outputs[loopIndex].Disposed, "OK/NG stops the loop before the end sound");
+                CheckSound(outputs[loopIndex + 1], "bz_630Hz_end.wav", false);
+                outputs[loopIndex + 1].Complete();
+                await Until(() => outputs[loopIndex + 1].Disposed);
                 decisions++;
             }
             await Task.Delay(20);
@@ -348,6 +370,7 @@ internal static class Program
         var rows = ResultRows(window);
         Console.WriteLine($"Synthetic UI run: NG={visualNg}, judgments={decisions}, progress={((TextBlock)Field(window, "progress")!).Text}, results={JsonSerializer.Serialize(rows)}");
         Check(!window.IsRunning, "run completed");
+        Check(outputs.Count - soundsBefore == expectedDecisions * 2 && outputs.All(x => x.Disposed), "each visual judgment ends and releases its buzzer");
         Check(FixtureHub.CommandCount - commandsBefore == expectedCommands, "two views do not duplicate set/press/release/restore commands");
         Check(decisions == expectedDecisions, "each row containing a first route occurrence reached one visual judgment");
         Check(rows.Select(r => Value(r, "結果")).SequenceEqual(expectedOutcomes), "all named outcomes retained after recovery");
@@ -355,6 +378,59 @@ internal static class Program
         Check(rows.All(r => !Value(r, "理由").Contains("復旧未確認")), "recovery confirmed");
         Check(rows.Where(r => Value(r, "結果") == "OK").All(r => (bool?)r.GetType().GetProperty("表示灯差分")!.GetValue(r) == true
             && (bool?)r.GetType().GetProperty("軌道差分")!.GetValue(r) == true), "successful row observes both lamp and track changes");
+    }
+
+    /// <summary>目視待機中の中止でもループを止め、終了音を単発再生して解放する。</summary>
+    private static async Task CheckCancellationSound(PointTrialWindow window)
+    {
+        var outputs = trialOutputs[window];
+        int before = outputs.Count;
+        ((Button)Field(window, "start")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => ((Button)Field(window, "ok")!).IsEnabled);
+        Check(outputs.Count == before + 1, "cancel test reaches one visual buzzer");
+        CheckSound(outputs[before], "bz_630Hz_loop.wav", true);
+        ((Button)Field(window, "stop")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        await Until(() => !window.IsRunning);
+        Check(outputs.Count == before + 2 && outputs[before].Disposed, "cancellation stops the loop and plays the end sound");
+        CheckSound(outputs[before + 1], "bz_630Hz_end.wav", false);
+        outputs[before + 1].Complete();
+        await Until(() => outputs[before + 1].Disposed);
+    }
+
+    /// <summary>実機へ出力せず、630Hz音源の内容とループ／単発を確認する。</summary>
+    private static void CheckSound(SilentOutput output, string fileName, bool loop)
+    {
+        using var reader = new WaveFileReader(Path.Combine(AppContext.BaseDirectory, "Sound", fileName));
+        var expected = new byte[checked((int)reader.Length)];
+        Check(reader.Read(expected, 0, expected.Length) == expected.Length, "reference buzzer WAV read");
+        var actual = new byte[expected.Length * 2];
+        int read = output.Source.Read(actual, 0, actual.Length);
+        Check(read == expected.Length * (loop ? 2 : 1), "buzzer loop or one-shot length");
+        Check(actual.Take(read).SequenceEqual(loop ? expected.Concat(expected) : expected), "exact 630Hz buzzer WAV selected");
+        if (!loop) Check(output.Source.Read(actual, 0, actual.Length) == 0, "end sound reaches EOF");
+    }
+
+    /// <summary>WAV読み取りと完了通知だけを提供し、音声機器を使用しない。</summary>
+    private sealed class SilentOutput : IWavePlayer
+    {
+        public event EventHandler<StoppedEventArgs>? PlaybackStopped;
+        public IWaveProvider Source { get; private set; } = null!;
+        public bool Disposed { get; private set; }
+        public PlaybackState PlaybackState { get; private set; }
+        public WaveFormat OutputWaveFormat => Source.WaveFormat;
+        public float Volume { get => 1; set => throw new InvalidOperationException(); }
+        /// <summary>検証対象のWAV供給元を保持する。</summary>
+        public void Init(IWaveProvider source) => Source = source;
+        /// <summary>再生状態へ遷移する。</summary>
+        public void Play() => PlaybackState = PlaybackState.Playing;
+        /// <summary>一時停止状態へ遷移する。</summary>
+        public void Pause() => PlaybackState = PlaybackState.Paused;
+        /// <summary>停止状態へ遷移する。</summary>
+        public void Stop() => PlaybackState = PlaybackState.Stopped;
+        /// <summary>解放済みであることを記録する。</summary>
+        public void Dispose() { Disposed = true; Stop(); }
+        /// <summary>音源の自然終了を通知する。</summary>
+        public void Complete() { Stop(); PlaybackStopped?.Invoke(this, new StoppedEventArgs(null)); }
     }
 
     /// <summary>合成サーバーへの操作を数え、受信を応答より先に配信する。</summary>
