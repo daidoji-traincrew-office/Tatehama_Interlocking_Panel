@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using Tatehama_Interlocking_Panel.Communication;
 using Tatehama_Interlocking_Panel.PointTrials;
 
 namespace Tatehama_Interlocking_Panel.Svg;
@@ -18,6 +19,7 @@ namespace Tatehama_Interlocking_Panel.Svg;
 public sealed class PointTrialWindow : Window
 {
     private readonly TextBlock progress = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8) };
+    private readonly TextBlock serverStatus = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 0, 8, 0) };
     private readonly Button start = new() { Content = "試験を開始", IsEnabled = false, Margin = new Thickness(5) };
     private readonly Button stop = new() { Content = "中止して復旧", IsEnabled = false, Margin = new Thickness(5) };
     private readonly Button ok = new() { Content = "目視 OK", IsEnabled = false, Margin = new Thickness(5) };
@@ -31,6 +33,7 @@ public sealed class PointTrialWindow : Window
     private readonly ComboBox station = new() { MinWidth = 100, Margin = new Thickness(5) };
     private readonly LocalTsvInput input = new();
     private readonly ITrialPanel? panel;
+    private readonly ReceiveClient? client;
     private readonly string dataDirectory;
     private readonly AudioPlayer audio;
     private readonly BuzzerPlayer buzzer;
@@ -41,6 +44,9 @@ public sealed class PointTrialWindow : Window
     private PastedTrialTable? table;
     private IReadOnlyDictionary<string, string?>? destinationOverrides;
     private IReadOnlyList<TrialCentralPair>? centralPairs;
+    private Uri? serverUri;
+    private TrialServerControl? serverControl;
+    private TrialServerSettings? serverSettings;
     private CancellationTokenSource? cancel;
     private TaskCompletionSource<TrialVisualDecision>? judgment;
     private Task? run;
@@ -57,20 +63,29 @@ public sealed class PointTrialWindow : Window
     public PointTrialWindow(ITrialPanel? panel, string? dataDirectory = null)
         : this(panel, dataDirectory, new AudioPlayer()) { }
 
+    /// <summary>通常盤の受信接続先を使って司令員権限を確認する試験窓を作成する。</summary>
+    internal PointTrialWindow(ITrialPanel panel, ReceiveClient client)
+        : this(panel, null, new AudioPlayer(), client) { }
+
     /// <summary>音声出力を差し替えた試験窓を作成し、終了時に音声資源を解放する。</summary>
     internal PointTrialWindow(ITrialPanel? panel, string? dataDirectory, AudioPlayer audio)
+        : this(panel, dataDirectory, audio, null) { }
+
+    /// <summary>試験窓の画面と、渡された受信クライアントに対応する操作を初期化する。</summary>
+    private PointTrialWindow(ITrialPanel? panel, string? dataDirectory, AudioPlayer audio, ReceiveClient? client)
     {
         this.audio = audio;
         buzzer = new BuzzerPlayer(audio);
         audio.PlaybackFailed += TraceAudioFailure;
         this.panel = panel;
+        this.client = client;
         this.dataDirectory = dataDirectory ?? Path.Combine(AppContext.BaseDirectory, "Data");
         Title = "ポイント試験（結果は画面表示のみ）"; Width = 900; Height = 720;
         var root = new DockPanel();
         var header = new StackPanel(); DockPanel.SetDock(header, Dock.Top);
         header.Children.Add(new TextBlock { Text = "通常盤の表示を確認してください。中止時も試験で変更した設備を復旧します。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
         header.Children.Add(new TextBlock { Text = "同梱の試験順序を使用します。駅を選んで開始し、表示灯と軌道の変化を確認後に目視OK/NGを入力してください。理由は任意です。", Margin = new Thickness(8), TextWrapping = TextWrapping.Wrap });
-        header.Children.Add(fileName); header.Children.Add(errors); header.Children.Add(progress); header.Children.Add(totals);
+        header.Children.Add(fileName); header.Children.Add(errors); header.Children.Add(serverStatus); header.Children.Add(progress); header.Children.Add(totals);
         var buttons = new WrapPanel();
         foreach (var control in new UIElement[] { station, start, stop, ok, ng, reason }) buttons.Children.Add(control);
         header.Children.Add(buttons); root.Children.Add(header); root.Children.Add(results); Content = root;
@@ -129,6 +144,12 @@ public sealed class PointTrialWindow : Window
             fileName.Text = "試験順序：Data/PointTest.tsv";
             errors.Text = string.Join(Environment.NewLine, table?.Errors ?? Array.Empty<TrialInputError>());
             if (table?.IsValid != true) { progress.Text = "試験順序にエラーがあるため開始できません。"; return; }
+            if (client?.ServerUri is Uri server)
+            {
+                try { await CheckCommanderAsync(server, loading.Token); }
+                catch (Exception) when (!loading.IsCancellationRequested)
+                { serverStatus.Text = "司令員権限を確認できません。試験開始時に再確認します。"; }
+            }
         }
         catch (OperationCanceledException) { progress.Text = "試験定義の読込を中止しました。"; }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
@@ -196,8 +217,10 @@ public sealed class PointTrialWindow : Window
     /// <summary>開始条件を確認して試験を実行する。</summary>
     private async Task Run(ITrialPanel panel, string selectedStation, CancellationToken token)
     {
+        if (!await RestoreServerSettingsAsync()) return;
         try
         {
+            await PrepareServerSettingsAsync(token);
             if (panel is not ITrialTablePanel resolver || table == null) return;
             var resolved = resolver.Resolve(table, selectedStation, destinationOverrides, centralPairs);
             errors.Text = string.Join(Environment.NewLine, resolved.Errors);
@@ -226,14 +249,96 @@ public sealed class PointTrialWindow : Window
         catch (OperationCanceledException) { progress.Text = "中止しました。"; }
         catch (InvalidOperationException e) { progress.Text = e.Message; }
         catch (Exception) { progress.Text = "試験処理エラー。操作結果と復旧状態を確認してください。"; }
+        finally { await RestoreServerSettingsAsync(); }
     }
 
-    /// <summary>読込と試験の終了を待ってから試験窓を閉じる。</summary>
+    /// <summary>現在の接続先で認証を復元し、司令員権限の有無を確認する。</summary>
+    private async Task<bool> CheckCommanderAsync(Uri server, CancellationToken token)
+    {
+        serverStatus.Text = "司令員権限を確認しています。";
+        try
+        {
+            if (serverControl == null || serverUri != server)
+            {
+                await ReleaseServerControlAsync();
+                serverControl = new TrialServerControl(server);
+                await serverControl.AuthenticateAsync(token);
+                serverUri = server;
+            }
+            bool commander = await serverControl.IsCommanderAsync(token);
+            serverStatus.Text = commander ? "司令員権限あり" : "司令員権限なし。サーバー設定を変更せずに試験できます。";
+            return commander;
+        }
+        catch
+        {
+            await ReleaseServerControlAsync();
+            serverStatus.Text = "司令員権限を確認できませんでした。";
+            throw;
+        }
+    }
+
+    /// <summary>司令員権限があれば試験用のサーバー設定を適用する。</summary>
+    private async Task PrepareServerSettingsAsync(CancellationToken token)
+    {
+        if (client is not { IsConnected: true, ServerUri: Uri server }) return;
+        try
+        {
+            bool commander = await CheckCommanderAsync(server, token);
+            CheckServerConnection();
+            if (!commander) return;
+            progress.Text = "サーバーを試験用に設定しています。";
+            serverSettings = serverControl!.CreateSettings();
+            await serverSettings.ApplyAsync(token);
+            CheckServerConnection();
+        }
+        catch (Exception exception) when (exception is not InvalidOperationException && !token.IsCancellationRequested)
+        {
+            throw new InvalidOperationException(serverSettings == null
+                ? "司令員権限を確認できませんでした。認証と接続を確認し、再度開始してください。"
+                : "試験用のサーバー設定を適用できませんでした。", exception);
+        }
+
+        /// <summary>受信接続が試験開始時の接続先を維持しているかを確認する。</summary>
+        void CheckServerConnection()
+        {
+            if (!client.IsConnected || client.ServerUri != server)
+                throw new InvalidOperationException("試験開始中に受信接続が切り替わったか切断されました。");
+        }
+    }
+
+    /// <summary>試験で変更を試みた設定を復旧し、残った項目を画面に表示する。</summary>
+    private async Task<bool> RestoreServerSettingsAsync()
+    {
+        if (serverSettings is not { } settings) return true;
+        string previous = progress.Text;
+        if (settings.NeedsRestore) progress.Text = "サーバー設定を復旧しています。";
+        var failures = await settings.RestoreAsync();
+        progress.Text = previous;
+        if (failures.Length > 0)
+        {
+            serverStatus.Text = string.Join(Environment.NewLine, failures);
+            return false;
+        }
+        serverSettings = null;
+        await settings.DisposeAsync();
+        return true;
+    }
+
+    /// <summary>保持していた司令員認証を終了する。</summary>
+    private async Task ReleaseServerControlAsync()
+    {
+        var control = serverControl;
+        serverControl = null;
+        serverUri = null;
+        if (control != null) await control.DisposeAsync();
+    }
+
+    /// <summary>認証や試験の終了を待ってから試験窓を閉じる。</summary>
     private async void OnClosing(object? sender, CancelEventArgs e)
     {
         if (closed) return;
         if (closing) { e.Cancel = true; return; }
-        if (!IsLoading && !IsRunning) { closed = true; return; }
+        if (!IsLoading && !IsRunning && serverControl == null && serverSettings == null) { closed = true; return; }
         e.Cancel = true;
         closing = true;
         start.IsEnabled = station.IsEnabled = false;
@@ -242,6 +347,12 @@ public sealed class PointTrialWindow : Window
         await Task.Yield();
         if (initialization != null) await initialization;
         await StopAsync();
+        if (!await RestoreServerSettingsAsync())
+        {
+            MessageBox.Show(this, serverStatus.Text, "サーバー設定の復旧", MessageBoxButton.OK, MessageBoxImage.Warning);
+            await serverSettings!.DisposeAsync();
+        }
+        await ReleaseServerControlAsync();
         closed = true;
         Close();
     }
