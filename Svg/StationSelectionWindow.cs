@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -162,7 +162,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (pointTrialWindow == null)
             {
                 var panel = new SvgTestWindow.TrialPanel(client, () => stationWindows.Values.SelectMany(windows => windows).ToArray(), station);
-                pointTrialWindow = new PointTrialWindow(panel) { Owner = this };
+                pointTrialWindow = new PointTrialWindow(panel, client) { Owner = this };
                 pointTrialWindow.Closed += (_, _) => pointTrialWindow = null;
                 pointTrialWindow.Show();
                 return;

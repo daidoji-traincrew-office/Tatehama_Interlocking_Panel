@@ -44,6 +44,9 @@ public sealed class ReceiveClient : IAsyncDisposable
     /// <summary>操作を送信できる実接続状態。</summary>
     public bool IsConnected => _connection?.State == HubConnectionState.Connected;
 
+    /// <summary>受信クライアントに現在指定されている接続先。</summary>
+    internal Uri? ServerUri => _server;
+
     private readonly object _trialLock = new();
     private TrialSession? _trialSession;
     public bool IsTrialRunning { get { lock (_trialLock) return _trialSession != null; } }
