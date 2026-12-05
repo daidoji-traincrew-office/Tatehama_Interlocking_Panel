@@ -81,7 +81,7 @@ public sealed partial class SvgPanelController
                     var cancels = document.Layers.Where(l => station != null && GetCancelStation(l) == station).ToArray();
                     if (cancels.Length == 1) origins.Add(new(layer.Label, legacy.SourceName, legacy.SourceDirection, cancels[0].Label, view));
                 }
-                if (legacy.DestinationName != null) destinations.Add(new(layer.Label, legacy.DestinationName, view));
+                if (legacy.DestinationName != null) destinations.Add(new(layer.Label, legacy.DestinationName, view) { IsSquare = true });
             }
             else if (parts.Contains("Button") && !IsIlluminatedLayer(layer) && values.ContainsKey("PhysicalButtons/" + name))
                 destinations.Add(new(layer.Label, name, view));

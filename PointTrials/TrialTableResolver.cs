@@ -10,22 +10,40 @@ namespace Tatehama_Interlocking_Panel.PointTrials;
 /// <summary>通常盤の発点操作に対応するSVG設備。</summary>
 public sealed record TrialOrigin(string Layer, string Lever, int Direction, string? CancelLayer, string View = "");
 /// <summary>通常盤の着点操作に対応するSVG設備。</summary>
-public sealed record TrialDestination(string Layer, string Button, string View = "");
+public sealed record TrialDestination(string Layer, string Button, string View = "")
+{
+    /// <summary>角ボタンの発点から操作する着点か。</summary>
+    public bool IsSquare { get; init; }
+}
 /// <summary>通常盤から得た発点と着点の一覧。</summary>
 public sealed record TrialCatalog(IReadOnlyList<TrialOrigin> Origins, IReadOnlyList<TrialDestination> Destinations)
 {
     public string PhysicalStation { get; init; } = "";
 
-    /// <summary>開いている盤の発点と着点を進路に対応付ける。</summary>
+    /// <summary>同じ盤の角ボタン一組、またはてこ・丸ボタン一組を進路に対応付ける。</summary>
     internal (TrialOrigin? Origin, TrialDestination? Destination, string? Error) FindControls(
-        string lever, int direction, string? button)
+        string lever, int direction, string? button, bool? useSquare = null)
     {
         var origins = Origins.Where(origin => origin.Lever == lever && origin.Direction == direction).ToArray();
-        if (origins.Length != 1) return (null, null, "てこ・発点のSVG対応が存在しないか複数候補です");
-        if (button == null) return (origins[0], null, null);
         var destinations = Destinations.Where(destination => destination.Button == button).ToArray();
-        return destinations.Length == 1 ? (origins[0], destinations[0], null)
-            : (null, null, "着点のSVG対応が存在しないか複数候補です");
+        if (button != null && useSquare != false)
+        {
+            var pairs = (from origin in origins
+                         where origin.CancelLayer != null
+                         from destination in destinations
+                         where destination.IsSquare && destination.View == origin.View && destination.Layer != origin.Layer
+                         select (origin, destination)).Take(2).ToArray();
+            if (pairs.Length == 1) return (pairs[0].origin, pairs[0].destination, null);
+            if (pairs.Length > 1 || useSquare == true)
+                return (null, null, "発点・着点の角ボタンの組が存在しないか複数候補です");
+        }
+
+        var levers = origins.Where(origin => origin.CancelLayer == null).ToArray();
+        if (button == null && levers.Length == 0) levers = origins;
+        if (levers.Length != 1) return (null, null, "てこ・発点のSVG対応が存在しないか複数候補です");
+        if (button == null) return (levers[0], null, null);
+        var round = destinations.Where(destination => !destination.IsSquare).Take(2).ToArray();
+        return round.Length == 1 ? (levers[0], round[0], null) : (null, null, "着点のSVG対応が存在しないか複数候補です");
     }
 }
 /// <summary>試験順序と操作設備の照合結果。</summary>
