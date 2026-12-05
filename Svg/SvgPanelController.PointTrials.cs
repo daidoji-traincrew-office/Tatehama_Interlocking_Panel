@@ -10,6 +10,8 @@ namespace Tatehama_Interlocking_Panel.Svg;
 
 public sealed partial class SvgPanelController
 {
+    private readonly string trialObservationScope = Guid.NewGuid().ToString("N");
+
     /// <summary>発点選択前でも着点ボタンの対応付けと受信状態を確認する。</summary>
     public bool HasTrialDestination(SvgPart layer, string button)
     {
@@ -38,7 +40,10 @@ public sealed partial class SvgPanelController
                     _ => -1
                 };
                 if (value >= 0 && IsTrialObservationVisible(part))
-                    result.TryAdd(new(index.ToString(CultureInfo.InvariantCulture), part.Label), value.ToString(CultureInfo.InvariantCulture));
+                {
+                    string layerKey = string.IsNullOrEmpty(layer.Id) ? $"{trialObservationScope}:{index}" : "id:" + layer.Id;
+                    result.TryAdd(new(layerKey, part.Label), value.ToString(CultureInfo.InvariantCulture));
+                }
             }
         }
         return result;
@@ -54,30 +59,32 @@ public sealed partial class SvgPanelController
     }
 
     /// <summary>描画と同じ設備名解決で発点と着点の操作対象を列挙する。</summary>
-    public TrialCatalog GetTrialCatalog()
+    public TrialCatalog GetTrialCatalog(string view = "")
     {
-        var origins = new List<TrialOrigin>(); var destinations = new List<TrialDestination>();
-        foreach (var layer in document.Layers)
+        var origins = new List<TrialOrigin>();
+        var destinations = new List<TrialDestination>();
+        var uniqueLayers = document.Layers.Where(layer => !string.IsNullOrEmpty(layer.Label))
+            .GroupBy(layer => layer.Label).Where(group => group.Count() == 1).Select(group => group.Single());
+        foreach (var layer in uniqueLayers)
         {
-            if (string.IsNullOrEmpty(layer.Label) || document.Layers.Count(l => l.Label == layer.Label) != 1) continue;
             string name = GetEquipmentName(layer);
             var parts = labels[layer];
             if (parts.Contains("Lever_Handle") && values.ContainsKey("PhysicalLevers/" + name))
                 foreach (int direction in new[] { 0, 2 })
                     if (document.IsLeverPositionAllowed(layer, direction) && document.IsLeverPositionAllowed(layer, 1))
-                        origins.Add(new(layer.Label, name, direction, null));
+                        origins.Add(new(layer.Label, name, direction, null, view));
             if (legacyButtons.TryGetValue(layer, out var legacy))
             {
                 if (legacy.SourceName != null && TryRouteButtonShape(layer, out bool split))
                 {
                     string? station = LegacyRouteButton.GetOriginStation(name, split);
                     var cancels = document.Layers.Where(l => station != null && GetCancelStation(l) == station).ToArray();
-                    if (cancels.Length == 1) origins.Add(new(layer.Label, legacy.SourceName, legacy.SourceDirection, cancels[0].Label));
+                    if (cancels.Length == 1) origins.Add(new(layer.Label, legacy.SourceName, legacy.SourceDirection, cancels[0].Label, view));
                 }
-                if (legacy.DestinationName != null) destinations.Add(new(layer.Label, legacy.DestinationName));
+                if (legacy.DestinationName != null) destinations.Add(new(layer.Label, legacy.DestinationName, view));
             }
             else if (parts.Contains("Button") && !IsIlluminatedLayer(layer) && values.ContainsKey("PhysicalButtons/" + name))
-                destinations.Add(new(layer.Label, name));
+                destinations.Add(new(layer.Label, name, view));
         }
         return new(origins, destinations);
     }

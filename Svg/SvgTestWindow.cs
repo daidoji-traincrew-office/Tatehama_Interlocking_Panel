@@ -208,8 +208,6 @@ namespace Tatehama_Interlocking_Panel.Svg
                 if (closing) return;
                 closing = true;
                 trialHold.End();
-                if (trialWindow != null) await trialWindow.StopAsync();
-                trialWindow?.Close();
                 connectionTimer.Stop();
                 loadVersion++;
                 loadCancellation?.Cancel();
@@ -369,7 +367,6 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>現在のSVGに対応するデバッグ画面を一つだけ開く。</summary>
         private void OpenDebugWindow()
         {
-            if (TrialRunning) return;
             if (debugWindow != null) { debugWindow.Activate(); return; }
             debugWindow = new SvgTestWindow(currentPath, client) { Owner = this };
             debugWindow.Closed += (_, _) => debugWindow = null;
@@ -663,8 +660,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>SVGを別スレッドで読み込み、最新の要求だけをUIへ反映する。</summary>
         private async void LoadFile(string path)
         {
-            if (closing || closed || TrialRunning) return;
-            trialWindow?.Close();
+            if (closing || closed) return;
             loadCancellation?.Cancel();
             using var cancellation = new CancellationTokenSource();
             loadCancellation = cancellation;
@@ -717,6 +713,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 {
                     loadCancellation = null;
                     SetLoading(false);
+                    if (!debugMode) (Owner as StationSelectionWindow)?.RefreshPointTrialPanels();
                 }
             }
         }

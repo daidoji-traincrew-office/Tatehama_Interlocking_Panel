@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -32,14 +32,17 @@ public sealed class PointTrialWindow : Window
     private readonly ITrialPanel? panel;
     private readonly string dataDirectory;
     private CancellationTokenSource? loading;
+    private Task? initialization;
+    private bool closing;
     private bool closed;
     private PastedTrialTable? table;
     private IReadOnlyDictionary<string, string?>? destinationOverrides;
     private IReadOnlyList<TrialCentralPair>? centralPairs;
-    private ResolvedTrialSource? source;
     private CancellationTokenSource? cancel;
     private TaskCompletionSource<TrialVisualDecision>? judgment;
     private Task? run;
+    private bool preserveRunStatus;
+    private string? suggestedStation;
 
     /// <summary>同梱の試験定義を読み込んでいるかを取得する。</summary>
     public bool IsLoading => loading != null;
@@ -62,48 +65,40 @@ public sealed class PointTrialWindow : Window
         foreach (var control in new UIElement[] { station, start, stop, ok, ng, reason }) buttons.Children.Add(control);
         header.Children.Add(buttons); root.Children.Add(header); root.Children.Add(results); Content = root;
         results.Sorting += SortResults;
-        progress.Text = "試験定義を読み込んでいます。開始すると通常盤の現在の接続先へ操作を送信します。";
-        Loaded += async (_, _) => await LoadAsync();
+        progress.Text = "試験定義を読み込んでいます。";
+        Loaded += (_, _) => initialization ??= LoadAsync();
         station.SelectionChanged += (_, _) =>
         {
-            results.ItemsSource = null; totals.Text = "";
-            ValidateSelection();
+            ValidateSelection(preserveRunStatus);
         };
         start.Click += async (_, _) =>
         {
-            if (panel == null || IsRunning || IsLoading || !ValidateSelection() || source == null || station.SelectedItem is not string selectedStation) return;
+            if (this.panel == null || !ValidateSelection(preserveRunStatus) || station.SelectedItem is not string selectedStation) return;
             cancel = new CancellationTokenSource();
-            start.IsEnabled = station.IsEnabled = false; stop.IsEnabled = true; results.ItemsSource = null;
-            bool trialStarted = false;
+            start.IsEnabled = station.IsEnabled = false; stop.IsEnabled = true;
+            results.ItemsSource = null; totals.Text = ""; preserveRunStatus = true;
+            progress.Text = "試験を開始しています。";
             try
             {
-                var execution = Run(panel, source, selectedStation, cancel.Token);
+                var execution = Run(this.panel, selectedStation, cancel.Token);
                 run = execution;
-                trialStarted = await execution;
+                await execution;
             }
             finally
             {
-                stop.IsEnabled = false; station.IsEnabled = true; start.IsEnabled = false; source = null;
+                stop.IsEnabled = false; station.IsEnabled = this.panel != null;
                 cancel.Dispose(); cancel = null;
-                if (!closed && !trialStarted)
-                {
-                    string status = progress.Text;
-                    ValidateSelection();
-                    progress.Text = status;
-                }
+                RefreshAvailablePanels();
             }
         };
         stop.Click += (_, _) => cancel?.Cancel();
         ok.Click += (_, _) => judgment?.TrySetResult(new(true, reason.Text.Trim()));
         ng.Click += (_, _) => judgment?.TrySetResult(new(false, reason.Text.Trim()));
-        Closing += async (_, e) =>
+        Closed += (_, _) =>
         {
-            closed = true; loading?.Cancel();
-            if (!IsRunning) return;
-            e.Cancel = true;
-            await StopAsync();
-            Close();
+            (this.panel as IDisposable)?.Dispose();
         };
+        Closing += OnClosing;
     }
 
     /// <summary>同梱TSVを読み込み、現在の通常盤に対応する駅を選択する。</summary>
@@ -122,12 +117,6 @@ public sealed class PointTrialWindow : Window
             fileName.Text = "試験順序：Data/PointTest.tsv";
             errors.Text = string.Join(Environment.NewLine, table?.Errors ?? Array.Empty<TrialInputError>());
             if (table?.IsValid != true) { progress.Text = "試験順序にエラーがあるため開始できません。"; return; }
-            var stations = table.Rows.Select(r => r.Station).Distinct().ToArray();
-            station.ItemsSource = stations;
-            var currentStation = (panel as ITrialTablePanel)?.Station;
-            int index = Array.IndexOf(stations, currentStation);
-            station.SelectedIndex = index >= 0 ? index : stations.Length > 0 ? 0 : -1;
-            ValidateSelection();
         }
         catch (OperationCanceledException) { progress.Text = "試験定義の読込を中止しました。"; }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException)
@@ -135,50 +124,87 @@ public sealed class PointTrialWindow : Window
         finally
         {
             loading.Dispose(); loading = null;
-            if (!closed) station.IsEnabled = true;
+            RefreshAvailablePanels();
         }
     }
 
     /// <summary>選択した駅の操作設備を現在の受信状態で検証する。</summary>
-    private bool ValidateSelection()
+    private bool ValidateSelection(bool preserveStatus = false)
     {
-        source = null; start.IsEnabled = false;
-        if (closed || IsRunning || table?.IsValid != true || panel is not ITrialTablePanel resolver || station.SelectedItem is not string selected) return false;
+        start.IsEnabled = false;
+        if (closed || closing || IsLoading || IsRunning || table?.IsValid != true || panel is not ITrialTablePanel resolver || station.SelectedItem is not string selected) return false;
         var resolved = resolver.Resolve(table, selected, destinationOverrides, centralPairs);
         errors.Text = string.Join(Environment.NewLine, resolved.Errors);
-        source = resolved.Source;
+        var source = resolved.Source;
         start.IsEnabled = source?.Rows.Count > 0;
         int runnableRoutes = source?.Rows.Where(r => r.Skipped.Count == 0).Sum(r => r.Routes.Count) ?? 0;
         start.Content = runnableRoutes > 0 ? "試験を開始" : "結果を表示";
-        progress.Text = $"選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
-            (source == null ? "設備対応を確定できないため開始できません。" : $"実行対象 {runnableRoutes}進路。");
+        if (!preserveStatus)
+            progress.Text = $"選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
+                (source == null ? "設備対応を確定できないため開始できません。" : $"実行対象 {runnableRoutes}進路。");
         return start.IsEnabled;
     }
 
     /// <summary>試験を中止し、実行中の復旧が終了するまで待つ。</summary>
     public async Task StopAsync() { cancel?.Cancel(); if (run != null) await run; }
 
-    /// <summary>開始条件を確認して試験を実行し、実行器を起動したかを返す。</summary>
-    private async Task<bool> Run(ITrialPanel panel, ResolvedTrialSource input, string selectedStation, CancellationToken token)
+    /// <summary>開いている通常盤で試験できる駅と開始可否を更新する。</summary>
+    internal void RefreshAvailablePanels()
     {
-        bool trialStarted = false;
+        if (closed || closing || IsRunning || IsLoading) return;
+        if (table?.IsValid != true || panel is not ITrialTablePanel resolver) return;
+
+        var stations = table.Rows.Select(row => row.Station)
+            .Intersect(resolver.OpenStations, StringComparer.OrdinalIgnoreCase).ToArray();
+        var selected = station.SelectedItem as string;
+        var preferred = suggestedStation;
+        suggestedStation = null;
+        if (station.ItemsSource is not IEnumerable<string> previous || !previous.SequenceEqual(stations))
+            station.ItemsSource = stations;
+        station.IsEnabled = stations.Length > 0;
+        station.SelectedItem = stations.Contains(preferred) ? preferred
+            : stations.Contains(selected) ? selected
+            : stations.Contains(resolver.Station) ? resolver.Station : stations.FirstOrDefault();
+        if (stations.Length == 0 && !preserveRunStatus)
+        {
+            errors.Text = "";
+            progress.Text = "試験対象の駅を扱える通常盤を開いてください。";
+        }
+        ValidateSelection(preserveRunStatus);
+    }
+
+    /// <summary>待機中に別の通常盤から開いたとき、その駅を選択候補にする。</summary>
+    internal void SelectStation(string stationName)
+    {
+        if (closed || closing || IsRunning) return;
+        suggestedStation = stationName;
+        RefreshAvailablePanels();
+    }
+
+    /// <summary>開始条件を確認して試験を実行する。</summary>
+    private async Task Run(ITrialPanel panel, string selectedStation, CancellationToken token)
+    {
         try
         {
+            if (panel is not ITrialTablePanel resolver || table == null) return;
+            var resolved = resolver.Resolve(table, selectedStation, destinationOverrides, centralPairs);
+            errors.Text = string.Join(Environment.NewLine, resolved.Errors);
+            if (resolved.Source is not { } input)
+            { progress.Text = "選択駅の設備対応を確定できないため開始できません。"; return; }
             if (input.Rows.Any(row => row.Skipped.Count == 0 && row.Routes.Count > 0) && panel is ITrialStationControlPanel control)
             {
                 bool? stationControl = control.IsStationControl(selectedStation);
                 if (stationControl == null)
-                { progress.Text = "選択駅の集中・駅扱状態を確認できないため開始できません。"; return false; }
+                { progress.Text = "選択駅の集中・駅扱状態を確認できないため開始できません。"; return; }
                 if (!stationControl.Value)
                 {
                     progress.Text = "駅扱への切替確認中です。通常盤からも切り替えられます。";
                     var dialog = new PointTrialControlDialog(panel, control, selectedStation) { Owner = this };
                     if (!await dialog.WaitAsync(token))
-                    { progress.Text = dialog.FailureReason; return false; }
+                    { progress.Text = dialog.FailureReason; return; }
                 }
             }
             token.ThrowIfCancellationRequested();
-            trialStarted = true;
             var runner = new TrialRunner(panel);
             runner.Progress += text => progress.Text = text;
             var output = await runner.RunAsync(input, selectedStation, Judge, token);
@@ -188,7 +214,24 @@ public sealed class PointTrialWindow : Window
         catch (OperationCanceledException) { progress.Text = "中止しました。"; }
         catch (InvalidOperationException e) { progress.Text = e.Message; }
         catch (Exception) { progress.Text = "試験処理エラー。操作結果と復旧状態を確認してください。"; }
-        return trialStarted;
+    }
+
+    /// <summary>読込と試験の終了を待ってから試験窓を閉じる。</summary>
+    private async void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (closed) return;
+        if (closing) { e.Cancel = true; return; }
+        if (!IsLoading && !IsRunning) { closed = true; return; }
+        e.Cancel = true;
+        closing = true;
+        start.IsEnabled = station.IsEnabled = false;
+        loading?.Cancel();
+        cancel?.Cancel();
+        await Task.Yield();
+        if (initialization != null) await initialization;
+        await StopAsync();
+        closed = true;
+        Close();
     }
 
     /// <summary>試験実行器から受け取った順序で結果を表示する。</summary>
@@ -239,4 +282,5 @@ public sealed class PointTrialWindow : Window
         try { return await judgment.Task.WaitAsync(token); }
         finally { ok.IsEnabled = ng.IsEnabled = false; judgment = null; }
     }
+
 }

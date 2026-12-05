@@ -15,6 +15,18 @@ public sealed record TrialDestination(string Layer, string Button, string View =
 public sealed record TrialCatalog(IReadOnlyList<TrialOrigin> Origins, IReadOnlyList<TrialDestination> Destinations)
 {
     public string PhysicalStation { get; init; } = "";
+
+    /// <summary>開いている盤の発点と着点を進路に対応付ける。</summary>
+    internal (TrialOrigin? Origin, TrialDestination? Destination, string? Error) FindControls(
+        string lever, int direction, string? button)
+    {
+        var origins = Origins.Where(origin => origin.Lever == lever && origin.Direction == direction).ToArray();
+        if (origins.Length != 1) return (null, null, "てこ・発点のSVG対応が存在しないか複数候補です");
+        if (button == null) return (origins[0], null, null);
+        var destinations = Destinations.Where(destination => destination.Button == button).ToArray();
+        return destinations.Length == 1 ? (origins[0], destinations[0], null)
+            : (null, null, "着点のSVG対応が存在しないか複数候補です");
+    }
 }
 /// <summary>試験順序と操作設備の照合結果。</summary>
 public sealed record TrialResolution(ResolvedTrialSource? Source, IReadOnlyList<TrialInputError> Errors);
@@ -22,6 +34,9 @@ public sealed record TrialResolution(ResolvedTrialSource? Source, IReadOnlyList<
 public interface ITrialTablePanel
 {
     string Station => "";
+    /// <summary>現在開いている通常盤で試験できる駅番号。</summary>
+    IReadOnlyList<string> OpenStations => Array.Empty<string>();
+
     TrialResolution Resolve(PastedTrialTable table, string station, IReadOnlyDictionary<string, string?>? destinationOverrides = null,
         IReadOnlyList<TrialCentralPair>? centralPairs = null);
 }
@@ -38,6 +53,16 @@ public static class TrialTableResolver
     /// <summary>元の行順と進路枠を保ち、不足する対応はNGとして残す。</summary>
     public static TrialResolution Resolve(PastedTrialTable table, string station, TrialFrame frame, TrialCatalog catalog,
         IReadOnlyDictionary<string, string?>? destinationOverrides = null, IReadOnlyList<TrialCentralPair>? centralPairs = null)
+        => Resolve(table, station, frame, catalog.PhysicalStation, catalog, destinationOverrides, centralPairs);
+
+    /// <summary>操作時に開いている盤と照合する試験向けに、受信データから進路と設備名を解決する。</summary>
+    internal static TrialResolution ResolveLive(PastedTrialTable table, string station, TrialFrame frame, string physicalStation,
+        IReadOnlyDictionary<string, string?>? destinationOverrides, IReadOnlyList<TrialCentralPair>? centralPairs)
+        => Resolve(table, station, frame, physicalStation, null, destinationOverrides, centralPairs);
+
+    /// <summary>受信データを照合し、設備一覧があればSVG上の対応も確認する。</summary>
+    private static TrialResolution Resolve(PastedTrialTable table, string station, TrialFrame frame, string physicalStation,
+        TrialCatalog? catalog, IReadOnlyDictionary<string, string?>? destinationOverrides, IReadOnlyList<TrialCentralPair>? centralPairs)
     {
         var errors = table.Errors.ToList();
         if (!table.IsValid) return new(null, errors);
@@ -71,20 +96,21 @@ public static class TrialTableResolver
                 string? destination = frame.Get("Routes", name, "DestinationButtonName");
                 bool overridden = destinationOverrides != null && destinationOverrides.ContainsKey(name);
                 if (overridden) destination = destinationOverrides![name] ?? "";
-                var origins = catalog.Origins.Where(o => o.Lever == lever && o.Direction.ToString() == direction).ToArray();
-                var destinations = catalog.Destinations.Where(d => d.Button == destination).ToArray();
+                TrialOrigin? origin = null;
+                TrialDestination? target = null;
                 if (!frame.Connected || !frame.Fresh)
                     failure = "定時データを受信できません";
                 else if (string.IsNullOrEmpty(lever) || direction is not ("0" or "2") || destination == null
                     || frame.Get("Routes", name, "IsRouteSecured") is not ("0" or "1"))
                     failure = "受信進路名からてこ・方向・着点・進路確保状態を取得できません";
-                else if (origins.Length != 1)
-                    failure = "てこ・発点のSVG対応が存在しないか複数候補です";
-                else if (destination != "" && destinations.Length != 1)
-                    failure = "着点のSVG対応が存在しないか複数候補です";
-                else if (frame.Get("PhysicalLevers", lever, "State") is not ("0" or "1" or "2")
-                    || (destination != "" && frame.Get("PhysicalButtons", destination, "IsRaised") is not ("0" or "1")))
-                    failure = "操作設備の状態を受信できません";
+                else
+                {
+                    if (catalog != null)
+                        (origin, target, failure) = catalog.FindControls(lever, int.Parse(direction), destination == "" ? null : destination);
+                    if (failure == null && (frame.Get("PhysicalLevers", lever, "State") is not ("0" or "1" or "2")
+                        || (destination != "" && frame.Get("PhysicalButtons", destination, "IsRaised") is not ("0" or "1"))))
+                        failure = "操作設備の状態を受信できません";
+                }
                 if (failure != null)
                 {
                     string reason = $"{row.Station} / No {row.Number} / 進路枠{slot + 1} {name}：{failure}";
@@ -92,13 +118,12 @@ public static class TrialTableResolver
                     skipped.Add(new(name, slot, reason));
                     continue;
                 }
-                var origin = origins[0];
                 routes.Add(new(name, lever!, int.Parse(direction!), destination == "" ? null : destination,
-                    origin.Layer, origin.CancelLayer)
+                    origin?.Layer ?? "", origin?.CancelLayer)
                 {
-                    SourcePosition = slot, OriginView = origin.View,
-                    DestinationView = destination == "" ? "" : destinations[0].View,
-                    DestinationLayer = destination == "" ? null : destinations[0].Layer
+                    SourcePosition = slot, OriginView = origin?.View ?? "",
+                    DestinationView = target?.View ?? "",
+                    DestinationLayer = target?.Layer
                 });
             }
             foreach (var target in routes.Where(r => r.CentralSource != null && !routes.Any(source => source.Name == r.CentralSource && source.CentralSource == null)).ToArray())
@@ -109,7 +134,7 @@ public static class TrialTableResolver
                 routes.Remove(target);
             }
             rows.Add(new(row.Row, row.Station, row.Number, routes)
-                { Skipped = skipped, DisplayStation = catalog.PhysicalStation });
+                { Skipped = skipped, DisplayStation = physicalStation });
         }
         if (rows.Count == 0) errors.Add(new(1, 1, "選択駅の行がありません"));
         return new(rows.Count > 0 ? new ResolvedTrialSource(rows) : null, errors);
