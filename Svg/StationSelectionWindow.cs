@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -20,6 +20,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly WrapPanel stations = new WrapPanel { Margin = new Thickness(12) };
         private SvgTestWindow templateWindow;
         private ConnectionWindow connectionWindow;
+        private PointTrialWindow pointTrialWindow;
         private bool showingAuthenticationWarning;
         private bool closing;
         private bool closed;
@@ -142,16 +143,37 @@ namespace Tatehama_Interlocking_Panel.Svg
                     continue;
                 }
                 var window = new SvgTestWindow(path, client, false) { Owner = this, Tag = path };
-                window.ConfigureTrialGroup(number, () => opened.ToArray());
+                window.ConfigureTrialStation(number);
                 opened.Add(window);
                 window.Closed += (_, _) =>
                 {
                     opened.Remove(window);
                     if (opened.Count == 0) stationWindows.Remove(number);
+                    RefreshPointTrialPanels();
                 };
                 window.Show();
             }
         }
+
+        /// <summary>開いている通常盤を使う共通のポイント試験窓を表示する。</summary>
+        internal void OpenPointTrialWindow(string station)
+        {
+            if (closing) return;
+            if (pointTrialWindow == null)
+            {
+                var panel = new SvgTestWindow.TrialPanel(client, () => stationWindows.Values.SelectMany(windows => windows).ToArray(), station);
+                pointTrialWindow = new PointTrialWindow(panel) { Owner = this };
+                pointTrialWindow.Closed += (_, _) => pointTrialWindow = null;
+                pointTrialWindow.Show();
+                return;
+            }
+            if (pointTrialWindow.WindowState == WindowState.Minimized) pointTrialWindow.WindowState = WindowState.Normal;
+            pointTrialWindow.SelectStation(station);
+            pointTrialWindow.Activate();
+        }
+
+        /// <summary>盤の開閉や再読込のあとに、試験窓の開始可否を再確認する。</summary>
+        internal void RefreshPointTrialPanels() => pointTrialWindow?.RefreshAvailablePanels();
 
         /// <summary>駅選択の右クリックからひな形のデバッグを開く。</summary>
         private void OpenTemplate()

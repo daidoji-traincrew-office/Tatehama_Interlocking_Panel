@@ -50,9 +50,11 @@ internal static class Program
         var panel = new SvgTestWindow(operationSvg, client, debugMode: false);
         var displayPanel = new SvgTestWindow(displaySvg, client, debugMode: false);
         var peers = new List<SvgTestWindow> { panel, displayPanel };
-        panel.ConfigureTrialGroup("TH999", () => peers.ToArray());
-        displayPanel.ConfigureTrialGroup("TH999", () => peers.ToArray());
+        ConfigureStation(panel);
+        ConfigureStation(displayPanel);
         var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        bool panelClosed = false;
+        panel.Closed += (_, _) => panelClosed = true;
         panel.Loaded += async (_, _) =>
         {
             try
@@ -85,6 +87,7 @@ internal static class Program
                 Check(!controller.HasReceivedOperation(squareDestination), "square destination is inactive before origin");
                 Check(controller.HasTrialDestination(squareDestination, "TH999_2P"), "inactive destination has a verified binding");
 
+                PointTrialWindow? openTrial = null;
                 var missing = await Open(null);
                 Check(!((Button)Field(missing, "start")!).IsEnabled && ((TextBox)Field(missing, "errors")!).Text.Contains("PointTest.tsv"), "missing bundled TSV cannot start");
                 var invalid = await Open("TH999\t1\tTH999_1R\t\t\nTH999\t2\tTH998_1R\t\t");
@@ -196,28 +199,109 @@ internal static class Program
                 Reset();
 
                 var duplicate = new SvgTestWindow(operationSvg, client, debugMode: false);
-                duplicate.ConfigureTrialGroup("TH999", () => peers.ToArray()); peers.Add(duplicate); duplicate.Show();
+                ConfigureStation(duplicate); peers.Add(duplicate); duplicate.Show();
                 await Until(() => Field(duplicate, "document") != null);
                 trial = await Open(validTsv);
                 await Execute(trial, visualNg: false, expectedDecisions: 0, expectedCommands: 0, expectedOutcomes: new[] { "NG", "NG" });
                 Check(ResultRows(trial).All(r => Value(r, "理由").Contains("複数候補")), "duplicate operation ownership never sends commands");
                 peers.Remove(duplicate); duplicate.Close();
+                RefreshPanels(trial);
 
                 var ordinary = new PointTrialWindow(null, dataDirectory);
                 ordinary.Show();
                 await Until(() => !ordinary.IsLoading && ((TextBlock)Field(ordinary, "fileName")!).Text.Length > 0);
                 Check(!((Button)Field(ordinary, "start")!).IsEnabled, "missing panel has no trial sender");
                 ordinary.Close();
-                Console.WriteLine("PASS: local SignalR transport, split SVG views, bundled TSV/BOM/read/syntax validation, duplicate No/sparse slots, exact received route mapping, inventory lamps/tracks independent of point expectations, one judgment per first-occurrence row, mixed/duplicate-only operations and separate totals, sorted named results including failures, optional NG reason, selective manual input restriction, automatic/manual station control, stations without central control, recovery and duplicate ownership.");
+
+                // 同じ駅を選んだまま、再読み込みと再実行を続けられる。
+                trial = await Open("TH999\t9\tTH999_1R\t\t");
+                panel.WindowState = WindowState.Minimized;
+                await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+                Check(trial.Owner != panel && trial.IsVisible && trial.WindowState != WindowState.Minimized,
+                    "trial stays visible when the operation panel is minimized");
+                panel.WindowState = WindowState.Normal;
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" }, atJudgment: async () =>
+                {
+                    int beforeReload = (int)Field(panel, "loadVersion")!;
+                    var pendingJudgment = Field(trial, "judgment");
+                    ((Button)Field(panel, "reload")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    await Until(() => (int)Field(panel, "loadVersion")! > beforeReload && Field(panel, "loadCancellation") == null);
+                    RefreshPanels(trial);
+                    Check(trial.IsVisible && trial.IsRunning && ReferenceEquals(Field(trial, "judgment"), pendingJudgment)
+                        && ((Button)Field(trial, "ok")!).IsEnabled, "SVG reload retains the current visual judgment");
+                });
+                Reset();
+                Check(((Button)Field(trial, "start")!).IsEnabled, "same selected station is ready immediately after completion");
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" }, atJudgment: async () =>
+                {
+                    var pendingJudgment = Field(trial, "judgment");
+                    peers.Remove(panel);
+                    panel.Close();
+                    await Until(() => panelClosed);
+                    RefreshPanels(trial);
+                    Check(trial.IsVisible && trial.IsRunning && ReferenceEquals(Field(trial, "judgment"), pendingJudgment),
+                        "closing the operation panel retains the current visual judgment");
+                    await ReopenOperationPanel();
+                    RefreshPanels(trial);
+                    Check(trial.IsRunning && ReferenceEquals(Field(trial, "judgment"), pendingJudgment)
+                        && ((Button)Field(trial, "ok")!).IsEnabled, "reopened operation panel retains the judgment and allows restoration");
+                });
+                Reset();
+
+                var retainedRows = ResultRows(trial);
+                peers.Remove(panel);
+                panel.Close();
+                await Until(() => panelClosed);
+                RefreshPanels(trial);
+                Check(trial.IsVisible && ResultRows(trial).SequenceEqual(retainedRows), "closing the operation panel preserves the same window and results");
+                Check(((ComboBox)Field(trial, "station")!).SelectedItem?.ToString() == "TH999", "closed panel preserves the selected station");
+                Check(((Button)Field(trial, "start")!).IsEnabled, "remaining display panel keeps the station available");
+                peers.Remove(displayPanel);
+                displayPanel.Close();
+                RefreshPanels(trial);
+                Check(trial.IsVisible && ResultRows(trial).SequenceEqual(retainedRows), "closing every panel preserves the same result window");
+                Check(!((Button)Field(trial, "start")!).IsEnabled, "station with every panel closed cannot start a trial");
+
+                await ReopenOperationPanel();
+                displayPanel = new SvgTestWindow(displaySvg, client, debugMode: false);
+                ConfigureStation(displayPanel);
+                peers.Add(displayPanel);
+                displayPanel.Show();
+                await Until(() => Field(displayPanel, "document") != null && Field(displayPanel, "loadCancellation") == null);
+                RefreshPanels(trial);
+                Check(trial.IsVisible && ((Button)Field(trial, "start")!).IsEnabled, "reopened panel enables immediate rerun in the same trial window");
+                Check(((ComboBox)Field(trial, "station")!).SelectedItem?.ToString() == "TH999", "reopened panel needs no station reselection");
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" });
+                trial.Close();
+
+                Console.WriteLine("PASS: local SignalR transport, split SVG views, bundled TSV/BOM/read/syntax validation, duplicate No/sparse slots, exact received route mapping, inventory lamps/tracks independent of point expectations, one judgment per first-occurrence row, mixed/duplicate-only operations and separate totals, sorted named results including failures, optional NG reason, selective manual input restriction, automatic/manual station control, stations without central control, recovery, duplicate ownership, reload and panel reopening during visual judgment, repeated same-station runs, retained trial windows after panel reopening.");
                 result = 0;
 
+                /// <summary>操作盤を開き直し、共有試験窓から参照できるようにする。</summary>
+                async Task ReopenOperationPanel()
+                {
+                    panel = new SvgTestWindow(operationSvg, client, debugMode: false);
+                    ConfigureStation(panel);
+                    panelClosed = false;
+                    panel.Closed += (_, _) => panelClosed = true;
+                    peers.Add(panel);
+                    panel.Show();
+                    await Until(() => Field(panel, "document") != null && Field(panel, "loadCancellation") == null);
+                }
+
+                /// <summary>共有試験窓を開く。</summary>
                 async Task<PointTrialWindow> Open(string? text)
                 {
-                    if (Field(panel, "trialWindow") is PointTrialWindow previous) previous.Close();
+                    openTrial?.Close();
                     if (text == null) File.Delete(inputPath);
                     else await File.WriteAllTextAsync(inputPath, text, new System.Text.UTF8Encoding(true));
-                    typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, new object?[] { dataDirectory });
-                    var window = (PointTrialWindow)Field(panel, "trialWindow")!;
+                    var adapterType = typeof(SvgTestWindow).GetNestedType("TrialPanel", BindingFlags.NonPublic)!;
+                    var adapter = (ITrialPanel)Activator.CreateInstance(adapterType,
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
+                        new object[] { client, (Func<IReadOnlyList<SvgTestWindow>>)(() => peers.ToArray()), "TH999" }, null)!;
+                    var window = new PointTrialWindow(adapter, dataDirectory);
+                    openTrial = window;
+                    window.Show();
                     await Until(() => !window.IsLoading && (((TextBlock)Field(window, "fileName")!).Text.Length > 0 || ((TextBox)Field(window, "errors")!).Text.Length > 0));
                     return window;
                 }
@@ -230,7 +314,7 @@ internal static class Program
             catch (Exception e) { Console.Error.WriteLine(e); }
             finally
             {
-                heartbeat.Stop(); displayPanel.Close(); panel.Close(); await client.DisposeAsync();
+                heartbeat.Stop(); displayPanel.Close(); if (!panelClosed) panel.Close(); await client.DisposeAsync();
                 File.Delete(inputPath); File.Delete(routePath); File.Delete(operationSvg); File.Delete(displaySvg);
                 Directory.Delete(dataDirectory); Directory.Delete(splitDirectory); app.Shutdown(result);
             }
@@ -353,6 +437,12 @@ internal static class Program
             return true;
         }
     }
+    /// <summary>通常盤に試験対象の物理駅を設定する。</summary>
+    private static void ConfigureStation(SvgTestWindow panel) => typeof(SvgTestWindow)
+        .GetMethod("ConfigureTrialStation", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(panel, new object[] { "TH999" });
+    /// <summary>駅選択窓と同じ契機で、現在開いている盤を試験窓へ反映する。</summary>
+    private static void RefreshPanels(PointTrialWindow window) => typeof(PointTrialWindow)
+        .GetMethod("RefreshAvailablePanels", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);
     /// <summary>表示中の扱切替確認窓を取得する。</summary>
     private static Window? ControlDialog() => Application.Current.Windows.Cast<Window>().SingleOrDefault(w => w.GetType().Name == "PointTrialControlDialog");
     /// <summary>画面に表示された結果を取得する。</summary>
