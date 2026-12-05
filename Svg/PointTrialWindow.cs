@@ -290,6 +290,7 @@ public sealed class PointTrialWindow : Window
     private async Task<TrialVisualDecision> Judge(TrialRow row, CancellationToken token)
     {
         judgment = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        progress.Text = $"行 {row.SourceRow} / {string.Join("、", row.Routes.Select(route => route.Name).Distinct(StringComparer.Ordinal))}：信号盤を目視確認";
         reason.Clear(); ok.IsEnabled = ng.IsEnabled = true;
         try
         {
@@ -300,6 +301,7 @@ public sealed class PointTrialWindow : Window
         {
             TryAudio(buzzer.Stop);
             ok.IsEnabled = ng.IsEnabled = false; judgment = null;
+            progress.Text = $"行 {row.SourceRow}：目視確認を終了";
         }
     }
 

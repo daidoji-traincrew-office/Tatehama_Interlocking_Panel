@@ -105,6 +105,7 @@ internal static class Program
                 Check(FixtureHub.CommandCount == 0, "automatic load does not operate equipment");
                 await Execute(trial, visualNg: false, expectedDecisions: 2, expectedCommands: 10, expectedOutcomes: new[] { "OK", "OK" }, atJudgment: async () =>
                 {
+                    Check(((TextBlock)Field(trial, "progress")!).Text == "行 1 / TH999_2R：信号盤を目視確認", "visual prompt identifies the current resolved route");
                     Check(controller.IsTrialInputBlocked(document.Layers.Single(l => l.Label == "TH999_1"), client.IsTrialEquipment), "trial lever blocked in SVG");
                     Check(controller.IsTrialInputBlocked(squareDestination, client.IsTrialEquipment), "trial destination blocked in SVG");
                     Check(!controller.IsTrialInputBlocked(document.Layers.Single(l => l.Label == "TH999_90"), client.IsTrialEquipment), "unrelated lever remains available");
@@ -118,7 +119,8 @@ internal static class Program
                 Reset();
 
                 trial = await Open("TH999\t2\tTH999_2R\t\tTH999_1R\t21N\t22N");
-                await Execute(trial, visualNg: true, expectedDecisions: 1, expectedCommands: 8, expectedOutcomes: new[] { "NG", "NG" });
+                await Execute(trial, visualNg: true, expectedDecisions: 1, expectedCommands: 8, expectedOutcomes: new[] { "NG", "NG" },
+                    expectedPrompts: new[] { "行 1 / TH999_2R、TH999_1R：信号盤を目視確認" });
                 Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 0 / NG 2"), "one row judgment is retained on both routes");
                 Reset();
                 await CheckCancellationSound(trial);
@@ -127,7 +129,8 @@ internal static class Program
                 // 既出進路も連続進路の操作対象に残し、初回の進路だけを検査する。
                 trial = await Open("TH999\t6\tTH999_1R\t\t\nTH999\t7\tTH999_2R\tTH999_1R\t\nTH999\t8\tTH999_1R\tTH999_2R\t");
                 await Execute(trial, visualNg: false, expectedDecisions: 2, expectedCommands: 20,
-                    expectedOutcomes: new[] { "OK", "操作のみ", "操作のみ", "OK", "操作のみ" });
+                    expectedOutcomes: new[] { "OK", "操作のみ", "操作のみ", "OK", "操作のみ" },
+                    expectedPrompts: new[] { "行 1 / TH999_1R：信号盤を目視確認", "行 2 / TH999_2R、TH999_1R：信号盤を目視確認" });
                 Check(((TextBlock)Field(trial, "totals")!).Text == "OK 2 / NG 0 / 操作のみ 3 / 操作NG 0 / その他 0", "duplicate operations counted separately from inspected routes");
                 var operationOnly = ResultRows(trial).Where(r => Value(r, "結果") == "操作のみ").ToArray();
                 Check(operationOnly.All(r => r.GetType().GetProperty("表示灯差分")!.GetValue(r) == null
@@ -335,7 +338,7 @@ internal static class Program
     }
 
     /// <summary>開始後に行ごとの目視判定を入力し、結果と送信回数を確認する。</summary>
-    private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions, int expectedCommands, string[] expectedOutcomes, Func<Task>? afterStart = null, Func<Task>? atJudgment = null)
+    private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions, int expectedCommands, string[] expectedOutcomes, Func<Task>? afterStart = null, Func<Task>? atJudgment = null, string[]? expectedPrompts = null)
     {
         int commandsBefore = FixtureHub.CommandCount;
         var outputs = trialOutputs[window];
@@ -351,6 +354,8 @@ internal static class Program
             if (ok.IsEnabled && Field(window, "judgment") is object currentJudgment && !ReferenceEquals(lastJudgment, currentJudgment))
             {
                 lastJudgment = currentJudgment;
+                if (expectedPrompts != null)
+                    Check(decisions < expectedPrompts.Length && ((TextBlock)Field(window, "progress")!).Text == expectedPrompts[decisions], "visual prompt identifies all currently operated routes, including prior occurrences");
                 int loopIndex = soundsBefore + decisions * 2;
                 Check(outputs.Count == loopIndex + 1 && !outputs[loopIndex].Disposed, "one buzzer starts per visual judgment");
                 CheckSound(outputs[loopIndex], "bz_630Hz_loop.wav", true);
@@ -370,6 +375,7 @@ internal static class Program
         var rows = ResultRows(window);
         Console.WriteLine($"Synthetic UI run: NG={visualNg}, judgments={decisions}, progress={((TextBlock)Field(window, "progress")!).Text}, results={JsonSerializer.Serialize(rows)}");
         Check(!window.IsRunning, "run completed");
+        Check(!((TextBlock)Field(window, "progress")!).Text.Contains("：信号盤を目視確認"), "completed judgments clear the route prompt");
         Check(outputs.Count - soundsBefore == expectedDecisions * 2 && outputs.All(x => x.Disposed), "each visual judgment ends and releases its buzzer");
         Check(FixtureHub.CommandCount - commandsBefore == expectedCommands, "two views do not duplicate set/press/release/restore commands");
         Check(decisions == expectedDecisions, "each row containing a first route occurrence reached one visual judgment");
@@ -391,6 +397,7 @@ internal static class Program
         CheckSound(outputs[before], "bz_630Hz_loop.wav", true);
         ((Button)Field(window, "stop")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         await Until(() => !window.IsRunning);
+        Check(!((TextBlock)Field(window, "progress")!).Text.Contains("：信号盤を目視確認"), "cancellation clears the route prompt");
         Check(outputs.Count == before + 2 && outputs[before].Disposed, "cancellation stops the loop and plays the end sound");
         CheckSound(outputs[before + 1], "bz_630Hz_end.wav", false);
         outputs[before + 1].Complete();
