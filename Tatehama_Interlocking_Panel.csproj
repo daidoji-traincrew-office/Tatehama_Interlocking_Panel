@@ -27,6 +27,7 @@
     <None Update="NumberWindowCharacters.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="Samples\**\*" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Sound\*.wav" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Data\**\*.tsv" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="ThirdPartyNotices\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
   <!-- Git管理するSVGを配布用に収集する。 -->

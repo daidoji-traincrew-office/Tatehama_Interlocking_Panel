@@ -1,4 +1,5 @@
-using System.Text.Json;
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http.Connections;
@@ -16,10 +17,10 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using Tatehama_Interlocking_Panel.Svg;
 
-// Windows-only integration: actual loader/controller, WPF rendering, start/OK/NG UI, recovery.
-// No external server. Does not fabricate operating-system mouse input.
+/// <summary>ローカルSignalR、通常SVG盤、試験窓の操作と復旧を通して確認する。</summary>
 internal static class Program
 {
+    /// <summary>合成SVGを操作盤と表示盤に分け、通常接続の試験を実行する。</summary>
     [STAThread]
     private static int Main(string[] args)
     {
@@ -28,7 +29,11 @@ internal static class Program
         var app = new Application();
         var client = new ReceiveClient();
         string splitDirectory = Path.Combine(Path.GetTempPath(), "point-trial-views-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(splitDirectory);
+        string dataDirectory = Path.Combine(splitDirectory, "Data");
+        Directory.CreateDirectory(dataDirectory);
+        string inputPath = Path.Combine(dataDirectory, "PointTest.tsv");
+        string routePath = Path.Combine(dataDirectory, "RouteP.tsv");
+        File.WriteAllText(routePath, "進路名\t着点名\nTH999_1R\tTH999_1P\nTH999_2R\tTH999_2P", new System.Text.UTF8Encoding(true));
         string operationSvg = Path.Combine(splitDirectory, "TH999_Test-operation.svg"), displaySvg = Path.Combine(splitDirectory, "TH999_Test-display.svg");
         var original = System.Xml.Linq.XDocument.Load(Path.GetFullPath(args[0]));
         System.Xml.Linq.XNamespace inkscape = "http://www.inkscape.org/namespaces/inkscape";
@@ -47,14 +52,6 @@ internal static class Program
         var peers = new List<SvgTestWindow> { panel, displayPanel };
         panel.ConfigureTrialGroup("TH999", () => peers.ToArray());
         displayPanel.ConfigureTrialGroup("TH999", () => peers.ToArray());
-        string inputPath = Path.Combine(Path.GetTempPath(), "point-trial-smoke-" + Guid.NewGuid().ToString("N") + ".tsv");
-        string? selectedPath = inputPath;
-        string masterPath = inputPath + ".master";
-        string? selectedMaster = masterPath;
-        Directory.CreateDirectory(Path.Combine(masterPath, "RendoTable"));
-        File.WriteAllText(Path.Combine(masterPath, "進路.csv"), "進路名,進路鎖錠するべき軌道回路リスト\nTH999_1R,TH999_1T\nTH999_2R,TH999_2T");
-        File.WriteAllText(Path.Combine(masterPath, "信号リスト.csv"), "DB名," + string.Join(',', Enumerable.Range(1, 11).Select(n => "対応進路名" + n)) + "\nTH999_SIGNAL_1,TH999_1R\nTH999_SIGNAL_2,TH999_2R");
-        File.WriteAllText(Path.Combine(masterPath, "RendoTable", "TH999.csv"), "名称,from,dash,to,進路,番号,着点,鎖錠\n出発信号機,,,,,1R,(A),\n同上,,,,,2R,(B),(22)");
         var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         panel.Loaded += async (_, _) =>
         {
@@ -63,7 +60,7 @@ internal static class Program
                 displayPanel.Show();
                 await Until(() => Field(displayPanel, "document") != null);
                 using var server = new TestServer(new WebHostBuilder().ConfigureServices(s =>
-                { s.AddRouting(); s.AddSignalR(); s.AddSingleton<TrialSimulation>(); }).Configure(a =>
+                { s.AddRouting(); s.AddSignalR(); s.AddSingleton<TrialSimulation>(); s.AddSingleton<FixtureState>(); }).Configure(a =>
                 { a.UseRouting(); a.UseEndpoints(e => e.MapHub<FixtureHub>("/hub/interlocking")); }));
                 await using var connection = new HubConnectionBuilder().WithUrl("http://localhost/hub/interlocking", o =>
                 { o.Transports = HttpTransportType.LongPolling; o.HttpMessageHandlerFactory = _ => server.CreateHandler(); }).Build();
@@ -73,173 +70,252 @@ internal static class Program
                 await connection.StartAsync();
                 typeof(ReceiveClient).GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(client, connection);
                 var simulation = server.Services.GetRequiredService<TrialSimulation>();
-                heartbeat.Tick += (_, _) => { client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals); };
+                var fixture = server.Services.GetRequiredService<FixtureState>();
+                heartbeat.Tick += (_, _) => { client.State.AcceptData(fixture.Data); client.State.AcceptSignals(simulation.Snapshot.Signals); };
                 heartbeat.Start();
                 await Until(() => Field(panel, "document") != null && client.State.HasCurrentScheduledData);
-                // Open the same method used by the stationary middle-button gesture.
-                typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, new object?[] { (Func<Window, string?>)(_ => selectedPath), (Func<Window, string?>)(_ => selectedMaster) });
-                var trial = (PointTrialWindow)Field(panel, "trialWindow")!;
                 var controller = (SvgPanelController)Field(panel, "controller")!;
-                // Hosted Windows runners have no audio device. Test sound requests without native playback/modal errors.
+                // 音声デバイスのない実行環境でも、通常操作の送信経路を検証する。
                 var playSound = (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), panel,
                     typeof(SvgTestWindow).GetMethod("PlayOperationSound", BindingFlags.Instance | BindingFlags.NonPublic)!);
                 controller.SoundRequested -= playSound;
-                var soundRequests = new List<string>(); controller.SoundRequested += soundRequests.Add;
                 var document = (SvgPanelDocument)Field(panel, "document")!;
                 var squareDestination = document.Layers.Single(l => l.Label == "TH999_2P");
+                await Until(() => controller.HasTrialDestination(squareDestination, "TH999_2P"));
                 Check(!controller.HasReceivedOperation(squareDestination), "square destination is inactive before origin");
-                Check(controller.HasTrialDestination(squareDestination, "TH999_2P"), "inactive destination still has a verified binding");
-                const string validTsv = "TH999\t1\tTH999_1R\t\t\t21R\nTH999\t1\t\tなし\tTH999_2R\t22R";
-                await File.WriteAllTextAsync(inputPath, validTsv, new System.Text.UTF8Encoding(true));
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "saving a TSV does not arm or start a trial");
-                await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "formal master is required even for a single point route");
-                await LoadMaster();
+                Check(controller.HasTrialDestination(squareDestination, "TH999_2P"), "inactive destination has a verified binding");
+
+                var missing = await Open(null);
+                Check(!((Button)Field(missing, "start")!).IsEnabled && ((TextBox)Field(missing, "errors")!).Text.Contains("PointTest.tsv"), "missing bundled TSV cannot start");
+                var invalid = await Open("TH999\t1\tTH999_1R\t\t\nTH999\t2\tTH998_1R\t\t");
+                Check(!((Button)Field(invalid, "start")!).IsEnabled && ((TextBox)Field(invalid, "errors")!).Text.Contains("TSV行 2"), "syntax error blocks every row and retains source row");
+                Check(FixtureHub.CommandCount == 0, "loading and validation send no commands");
+
+                // 点の期待方向は模擬状態と逆。判定は進路確保と盤全体の表示変化で行う。
+                const string validTsv = "TH999\t1\tTH999_2R\t\t\t22N\nTH999\t1\t\tなし\tTH999_1R\t21N";
+                var trial = await Open(validTsv);
+                Check(((ComboBox)Field(trial, "station")!).SelectedItem?.ToString() == "TH999", "current panel station selected automatically");
                 Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
-                Check(simulation.Current.Get("PhysicalLevers", "TH999_1", "State") == "1"
-                    && simulation.Current.Get("PhysicalLevers", "TH999_2", "State") == "1", "file validation sends no commands");
-                selectedPath = null;
-                await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "cancelled selection clears prior validation");
-                selectedPath = inputPath + ".missing";
-                await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled && ((TextBox)Field(trial, "errors")!).Text.Length > 0, "read failure cannot arm a trial");
-                selectedPath = inputPath;
-                await File.WriteAllTextAsync(inputPath, validTsv + "\nTH999\t2\tTH998_1R\t\t\t");
-                await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled && ((TextBox)Field(trial, "errors")!).Text.Contains("TSV行 3"), "syntax error blocks every row and reports source row");
-                await File.WriteAllTextAsync(inputPath, validTsv);
-                await Load();
-                await Execute(trial, visualNg: false);
-                simulation.ResetPoints();
-                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
-                await Load();
-                await Execute(trial, visualNg: true);
-                simulation.ResetPoints();
-                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
-                await File.WriteAllTextAsync(inputPath, "TH999\t2\tTH999_1R\t\tTH999_2R\t22R");
-                await Load();
-                selectedMaster = null; await LoadMaster(); await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "multi-route row requires individual mapping");
-                selectedMaster = masterPath; await LoadMaster();
-                Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
-                await Execute(trial, visualNg: false, expectedDecisions: 2);
-                string rendoPath = Path.Combine(masterPath, "RendoTable", "TH999.csv");
-                string normalRendo = await File.ReadAllTextAsync(rendoPath);
-                await File.WriteAllTextAsync(rendoPath, normalRendo.Replace("出発信号機", "誘導信号機"));
-                int beforeSkip = FixtureHub.CommandCount;
-                await LoadMaster();
-                Check(FixtureHub.CommandCount == beforeSkip, "loading guidance definitions sends nothing");
-                Check(((Button)Field(trial, "start")!).IsEnabled, "all Skip results can be explicitly displayed");
-                ((Button)Field(trial, "start")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                await Until(() => !trial.IsRunning);
-                var skipped = ((IEnumerable)((DataGrid)Field(trial, "results")!).ItemsSource).Cast<object>().ToArray();
-                Check(skipped.Length == 2 && skipped.All(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == "Skip"), "all guidance slots retained as Skip");
-                Check(FixtureHub.CommandCount == beforeSkip, "all Skip sends zero commands despite complete received equipment");
-                Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 0 / NG 0 / Skip 2"), "Skip excluded from OK and NG counts");
-                Check(!((Button)Field(trial, "ok")!).IsEnabled && !((Button)Field(trial, "ng")!).IsEnabled, "no subjective judgment for Skip");
-                simulation.ResetPoints();
-                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
-                await File.WriteAllTextAsync(rendoPath, normalRendo.Replace("出発信号機", "誘導信号機").Replace("同上", "出発信号機"));
-                await LoadMaster();
-                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedSkips: 1);
-                Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 1 / NG 0 / Skip 1"), "mixed row separates Skip from successful independent route");
-                await File.WriteAllTextAsync(rendoPath, normalRendo);
-                selectedMaster = null; await LoadMaster();
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "cancelled master selection clears old mapping");
-                selectedMaster = masterPath; await LoadMaster();
-                client.State.BeginConnection();
-                client.State.AcceptData(simulation.Snapshot.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
-                await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled && ((TextBox)Field(trial, "errors")!).Text.Contains("接続世代"), "reconnect invalidates previously loaded master");
-                // A closed display cannot contribute cached drawings or arm a new trial.
-                await LoadMaster();
+                Check(FixtureHub.CommandCount == 0, "automatic load does not operate equipment");
+                await Execute(trial, visualNg: false, expectedDecisions: 2, expectedCommands: 10, expectedOutcomes: new[] { "OK", "OK" }, atJudgment: async () =>
+                {
+                    Check(controller.IsTrialInputBlocked(document.Layers.Single(l => l.Label == "TH999_1"), client.IsTrialEquipment), "trial lever blocked in SVG");
+                    Check(controller.IsTrialInputBlocked(squareDestination, client.IsTrialEquipment), "trial destination blocked in SVG");
+                    Check(!controller.IsTrialInputBlocked(document.Layers.Single(l => l.Label == "TH999_90"), client.IsTrialEquipment), "unrelated lever remains available");
+                    Check(!controller.IsTrialInputBlocked(document.Layers.Single(l => l.Label == "TH999_90P"), client.IsTrialEquipment), "unrelated destination remains available");
+                    Check(!await client.SendOperationAsync(PanelOperation.Lever("TH999_1", 1)), "manual target lever rejected by transport");
+                    Check(!await client.SendOperationAsync(PanelOperation.Button("TH999_2P", true)), "manual target destination rejected by transport");
+                    Check(await client.SendOperationAsync(PanelOperation.Lever("TH999_90", 2)), "unrelated lever reaches server during trial");
+                    Check(await client.SendOperationAsync(PanelOperation.Button("TH999_90P", true)), "unrelated destination reaches server during trial");
+                });
+                Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 2 / NG 0"), "OK totals include both named routes");
+                Reset();
+
+                trial = await Open("TH999\t2\tTH999_2R\t\tTH999_1R\t21N\t22N");
+                await Execute(trial, visualNg: true, expectedDecisions: 1, expectedCommands: 8, expectedOutcomes: new[] { "NG", "NG" });
+                Check(((TextBlock)Field(trial, "totals")!).Text.StartsWith("OK 0 / NG 2"), "one row judgment is retained on both routes");
+                Reset();
+
+                // 既出進路も連続進路の操作対象に残し、初回の進路だけを検査する。
+                trial = await Open("TH999\t6\tTH999_1R\t\t\nTH999\t7\tTH999_2R\tTH999_1R\t\nTH999\t8\tTH999_1R\tTH999_2R\t");
+                await Execute(trial, visualNg: false, expectedDecisions: 2, expectedCommands: 20,
+                    expectedOutcomes: new[] { "OK", "操作のみ", "操作のみ", "OK", "操作のみ" });
+                Check(((TextBlock)Field(trial, "totals")!).Text == "OK 2 / NG 0 / 操作のみ 3 / 操作NG 0 / その他 0", "duplicate operations counted separately from inspected routes");
+                var operationOnly = ResultRows(trial).Where(r => Value(r, "結果") == "操作のみ").ToArray();
+                Check(operationOnly.All(r => r.GetType().GetProperty("表示灯差分")!.GetValue(r) == null
+                    && r.GetType().GetProperty("軌道差分")!.GetValue(r) == null
+                    && r.GetType().GetProperty("目視OK")!.GetValue(r) == null), "duplicate occurrences retain no repeated inspection judgment");
+                Check(operationOnly.All(r => Value(r, "理由").Contains(Value(r, "進路") == "TH999_1R" ? "元行 1" : "元行 2")), "duplicate results identify the first inspected source row");
+                Reset();
+
+                trial = await Open("TH999\t3\tTH999_MISSING\t\t\nTH999\t4\tTH999_1R\t\t");
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK", "NG" });
+                Check(ResultRows(trial).Any(r => Value(r, "進路") == "TH999_MISSING" && Value(r, "理由").Contains("受信")), "unknown named route retained with mapping failure");
+                Reset();
+
+                // 実サーバーと同じ鍵てこ・表示灯で、開始前の扱切替を確認する。
+                foreach (bool manual in new[] { false, true })
+                {
+                    fixture.StationControl = false;
+                    client.State.AcceptData(fixture.Data);
+                    trial = await Open("TH999\t5\tTH999_1R\t\t");
+                    await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 5, expectedOutcomes: new[] { "OK" }, afterStart: async () =>
+                    {
+                        await Until(() => ControlDialog() != null);
+                        var dialog = ControlDialog()!;
+                        Check(!client.IsTrialRunning, "station control confirmation precedes equipment reservation");
+                        if (manual)
+                        {
+                            var key = document.Layers.Single(l => l.Label == "TH999_81");
+                            var operation = controller.CreateOperation(key, false, false);
+                            Check(operation?.Collection == "PhysicalKeyLevers" && operation.Payload.GetProperty("State").GetInt32() == 0, "normal SVG key lever requests station control");
+                            Check(await client.SendOperationAsync(operation!), "normal key lever operation succeeds while confirmation is open");
+                        }
+                        else ((Button)Field(dialog, "yes")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        await Until(() => ControlDialog() == null);
+                        Check(fixture.StationControl, "scheduled lamps confirm station control and close dialog");
+                    });
+                    Reset();
+                }
+
+                fixture.HasCentralControl = false;
+                client.State.AcceptData(fixture.Data);
+                trial = await Open("TH999\t9\tTH999_1R\t\t");
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" });
+                Check(ControlDialog() == null, "station with no central control starts without a switch request");
+                fixture.HasCentralControl = true;
+                Reset();
+
                 var duplicate = new SvgTestWindow(operationSvg, client, debugMode: false);
                 duplicate.ConfigureTrialGroup("TH999", () => peers.ToArray()); peers.Add(duplicate); duplicate.Show();
                 await Until(() => Field(duplicate, "document") != null);
-                await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "ambiguous operation ownership across views cannot send");
+                trial = await Open(validTsv);
+                await Execute(trial, visualNg: false, expectedDecisions: 0, expectedCommands: 0, expectedOutcomes: new[] { "NG", "NG" });
+                Check(ResultRows(trial).All(r => Value(r, "理由").Contains("複数候補")), "duplicate operation ownership never sends commands");
                 peers.Remove(duplicate); duplicate.Close();
-                displayPanel.Close(); peers.Remove(displayPanel);
-                await Load();
-                Check(!((Button)Field(trial, "start")!).IsEnabled, "closed peer display cannot supply prior tracks");
-                heartbeat.Stop();
-                // A window without a panel or input cannot start.
-                var ordinary = new PointTrialWindow(null);
+
+                var ordinary = new PointTrialWindow(null, dataDirectory);
+                ordinary.Show();
+                await Until(() => !ordinary.IsLoading && ((TextBlock)Field(ordinary, "fileName")!).Text.Length > 0);
                 Check(!((Button)Field(ordinary, "start")!).IsEnabled, "missing panel has no trial sender");
                 ordinary.Close();
-                Console.WriteLine("PASS: ordinary connection via in-memory transport, actual SVG light/track render differences, local TSV selection/BOM/validation/cancel/read error, duplicate No and sparse route slot, OK/NG and recovery; local master, no-point signal/compound track drawing, ordered multi-route row and epoch invalidation; all guidance Skip sends 0 commands, mixed guidance/normal sends only 4 including recovery, separate OK/NG/Skip counts.");
+                Console.WriteLine("PASS: local SignalR transport, split SVG views, bundled TSV/BOM/read/syntax validation, duplicate No/sparse slots, exact received route mapping, inventory lamps/tracks independent of point expectations, one judgment per first-occurrence row, mixed/duplicate-only operations and separate totals, sorted named results including failures, optional NG reason, selective manual input restriction, automatic/manual station control, stations without central control, recovery and duplicate ownership.");
                 result = 0;
-                async Task LoadMaster()
+
+                async Task<PointTrialWindow> Open(string? text)
                 {
-                    ((Button)Field(trial, "loadMaster")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    await Until(() => !trial.IsLoading);
+                    if (Field(panel, "trialWindow") is PointTrialWindow previous) previous.Close();
+                    if (text == null) File.Delete(inputPath);
+                    else await File.WriteAllTextAsync(inputPath, text, new System.Text.UTF8Encoding(true));
+                    typeof(SvgTestWindow).GetMethod("OpenPointTrialWindow", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, new object?[] { dataDirectory });
+                    var window = (PointTrialWindow)Field(panel, "trialWindow")!;
+                    await Until(() => !window.IsLoading && (((TextBlock)Field(window, "fileName")!).Text.Length > 0 || ((TextBox)Field(window, "errors")!).Text.Length > 0));
+                    return window;
                 }
-                async Task Load()
+                void Reset()
                 {
-                    ((Button)Field(trial, "load")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    await Until(() => !trial.IsLoading);
+                    simulation.ResetPoints();
+                    client.State.AcceptData(fixture.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
                 }
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
-            finally { heartbeat.Stop(); displayPanel.Close(); panel.Close(); await client.DisposeAsync(); File.Delete(inputPath);
-                File.Delete(operationSvg); File.Delete(displaySvg); Directory.Delete(splitDirectory);
-                foreach (var name in new[] { "進路.csv", "信号リスト.csv", Path.Combine("RendoTable", "TH999.csv") }) File.Delete(Path.Combine(masterPath, name));
-                Directory.Delete(Path.Combine(masterPath, "RendoTable")); Directory.Delete(masterPath); app.Shutdown(result); }
+            finally
+            {
+                heartbeat.Stop(); displayPanel.Close(); panel.Close(); await client.DisposeAsync();
+                File.Delete(inputPath); File.Delete(routePath); File.Delete(operationSvg); File.Delete(displaySvg);
+                Directory.Delete(dataDirectory); Directory.Delete(splitDirectory); app.Shutdown(result);
+            }
         };
         app.Run(panel);
         return result;
     }
-    private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions = 2, int expectedSkips = 0)
+
+    /// <summary>開始後に行ごとの目視判定を入力し、結果と送信回数を確認する。</summary>
+    private static async Task Execute(PointTrialWindow window, bool visualNg, int expectedDecisions, int expectedCommands, string[] expectedOutcomes, Func<Task>? afterStart = null, Func<Task>? atJudgment = null)
     {
         int commandsBefore = FixtureHub.CommandCount;
-        var start = (Button)Field(window, "start")!;
-        start.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ((Button)Field(window, "start")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (afterStart != null) await afterStart();
         int decisions = 0;
         object? lastJudgment = null;
-        var stopAt = DateTime.UtcNow.AddSeconds(25);
+        var stopAt = DateTime.UtcNow.AddSeconds(30);
         while (window.IsRunning && DateTime.UtcNow < stopAt)
         {
             var ok = (Button)Field(window, "ok")!;
             if (ok.IsEnabled && Field(window, "judgment") is object currentJudgment && !ReferenceEquals(lastJudgment, currentJudgment))
             {
                 lastJudgment = currentJudgment;
-                if (visualNg)
-                {
-                    ((TextBox)Field(window, "reason")!).Text = "合成目視NG";
-                    ((Button)Field(window, "ng")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                }
-                else ok.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                if (decisions == 0 && atJudgment != null) await atJudgment();
+                // NG理由は空欄でも判定を完了できる。
+                ((Button)Field(window, visualNg ? "ng" : "ok")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 decisions++;
             }
             await Task.Delay(20);
         }
-        var rows = (((DataGrid)Field(window, "results")!).ItemsSource as IEnumerable)?.Cast<object>().ToArray() ?? Array.Empty<object>();
+        var rows = ResultRows(window);
         Console.WriteLine($"Synthetic UI run: NG={visualNg}, judgments={decisions}, progress={((TextBlock)Field(window, "progress")!).Text}, results={JsonSerializer.Serialize(rows)}");
         Check(!window.IsRunning, "run completed");
-        Check(FixtureHub.CommandCount - commandsBefore == expectedDecisions * 4, "two views do not duplicate set/press/release/restore commands");
-        Check(decisions == expectedDecisions, "every executable route reached visual judgment");
-        Check(rows.Length == 2, "both route results retained");
-        Check(rows.Count(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == (visualNg ? "NG" : "OK")) == expectedDecisions, "visual outcomes retained after recovery");
-        Check(rows.Count(r => (string)r.GetType().GetProperty("結果")!.GetValue(r)! == "Skip") == expectedSkips, "guidance never enters subjective judgment");
-        Check(rows.All(r => !r.GetType().GetProperty("理由")!.GetValue(r)!.ToString()!.Contains("復旧未確認")), "recovery confirmed");
+        Check(FixtureHub.CommandCount - commandsBefore == expectedCommands, "two views do not duplicate set/press/release/restore commands");
+        Check(decisions == expectedDecisions, "each row containing a first route occurrence reached one visual judgment");
+        Check(rows.Select(r => Value(r, "結果")).SequenceEqual(expectedOutcomes), "all named outcomes retained after recovery");
+        Check(rows.Select(r => Value(r, "進路")).SequenceEqual(rows.Select(r => Value(r, "進路")).Order(StringComparer.Ordinal)), "results sorted by route name");
+        Check(rows.All(r => !Value(r, "理由").Contains("復旧未確認")), "recovery confirmed");
+        Check(rows.Where(r => Value(r, "結果") == "OK").All(r => (bool?)r.GetType().GetProperty("表示灯差分")!.GetValue(r) == true
+            && (bool?)r.GetType().GetProperty("軌道差分")!.GetValue(r) == true), "successful row observes both lamp and track changes");
     }
-    public sealed class FixtureHub(TrialSimulation simulation) : Hub
+
+    /// <summary>合成サーバーへの操作を数え、受信を応答より先に配信する。</summary>
+    public sealed class FixtureHub(TrialSimulation simulation, FixtureState fixture) : Hub
     {
         public static int CommandCount;
+        /// <summary>物理てこの操作を受け付ける。</summary>
         public Task<JsonElement> SetPhysicalLeverData(JsonElement payload) => Apply(PanelOperation.Lever(payload.GetProperty("Name").GetString()!, payload.GetProperty("State").GetInt32()));
+        /// <summary>集中の鍵てこの操作を受け付ける。</summary>
+        public Task<JsonElement> SetPhysicalKeyLeverData(JsonElement payload) => Apply(PanelOperation.KeyLever(payload.GetProperty("Name").GetString()!, payload.GetProperty("State").GetInt32(), payload.GetProperty("IsKeyInserted").GetBoolean()));
+        /// <summary>着点ボタンの操作を受け付ける。</summary>
         public Task<JsonElement> SetDestinationButtonState(JsonElement payload) => Apply(PanelOperation.Button(payload.GetProperty("Name").GetString()!, payload.GetProperty("IsRaised").GetInt32() == 1));
+        /// <summary>設備を更新し、通常接続へ通知する。</summary>
         private async Task<JsonElement> Apply(PanelOperation operation)
         {
             CommandCount++;
-            if (!await simulation.SendAsync(operation, CancellationToken.None)) throw new HubException("Unknown fixture equipment");
-            await Clients.Caller.SendAsync("ReceiveData", simulation.Snapshot.Data);
+            if (!fixture.Apply(operation) && !await simulation.SendAsync(operation, CancellationToken.None)) throw new HubException("Unknown fixture equipment");
+            await Clients.Caller.SendAsync("ReceiveData", fixture.Data);
             await Clients.Caller.SendAsync("ReceiveSignalData", simulation.Snapshot.Signals);
             return operation.Payload;
         }
     }
+    /// <summary>試験外の操作設備と、サーバー契約に沿った集中・駅扱を合成する。</summary>
+    public sealed class FixtureState(TrialSimulation simulation)
+    {
+        /// <summary>駅扱表示灯の点灯状態を取得または設定する。</summary>
+        public bool StationControl { get; set; } = true;
+        /// <summary>集中の鍵てこと表示灯を配信するか設定する。</summary>
+        public bool HasCentralControl { get; set; } = true;
+        private int unrelatedLever = 1;
+        private int unrelatedButton;
+        /// <summary>既存の進路データへ鍵てこと表示灯を追加する。</summary>
+        public JsonElement Data
+        {
+            get
+            {
+                var data = JsonNode.Parse(simulation.Snapshot.Data.GetRawText())!.AsObject();
+                data["PhysicalKeyLevers"] = new JsonArray();
+                data["PhysicalLevers"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_90", State = unrelatedLever }));
+                data["PhysicalButtons"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_90P", IsRaised = unrelatedButton }));
+                if (HasCentralControl)
+                {
+                    data["PhysicalKeyLevers"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_81", State = StationControl ? 0 : 2, IsKeyInserted = true }));
+                    data["Lamps"]!["TH999_CHRNK"] = StationControl;
+                    data["Lamps"]!["TH999_CHRRK"] = !StationControl;
+                }
+                return JsonSerializer.SerializeToElement(data);
+            }
+        }
+        /// <summary>試験外設備と扱切替のみを更新する。</summary>
+        public bool Apply(PanelOperation operation)
+        {
+            if (operation.Collection == "PhysicalKeyLevers" && operation.Name == "TH999_81")
+            {
+                Check(operation.Payload.GetProperty("IsKeyInserted").GetBoolean(), "central key remains inserted");
+                StationControl = operation.Payload.GetProperty("State").GetInt32() == 0;
+            }
+            else if (operation.Collection == "PhysicalLevers" && operation.Name == "TH999_90") unrelatedLever = operation.Payload.GetProperty("State").GetInt32();
+            else if (operation.Collection == "PhysicalButtons" && operation.Name == "TH999_90P") unrelatedButton = operation.Payload.GetProperty("IsRaised").GetInt32();
+            else return false;
+            return true;
+        }
+    }
+    /// <summary>表示中の扱切替確認窓を取得する。</summary>
+    private static Window? ControlDialog() => Application.Current.Windows.Cast<Window>().SingleOrDefault(w => w.GetType().Name == "PointTrialControlDialog");
+    /// <summary>画面に表示された結果を取得する。</summary>
+    private static object[] ResultRows(PointTrialWindow window) => (((DataGrid)Field(window, "results")!).ItemsSource as IEnumerable)?.Cast<object>().ToArray() ?? Array.Empty<object>();
+    /// <summary>結果の文字列項目を取得する。</summary>
+    private static string Value(object row, string name) => row.GetType().GetProperty(name)!.GetValue(row)?.ToString() ?? "";
+    /// <summary>統合確認に必要な画面内部の状態を取得する。</summary>
     private static object? Field(object obj, string name) => obj.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(obj);
+    /// <summary>確認条件を満たさなければ処理を停止する。</summary>
     private static void Check(bool success, string label) { if (!success) throw new InvalidOperationException(label); }
+    /// <summary>Dispatcherを進めながら画面の反映を待つ。</summary>
     private static async Task Until(Func<bool> condition)
     {
         var limit = DateTime.UtcNow.AddSeconds(10);

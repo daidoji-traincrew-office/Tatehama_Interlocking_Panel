@@ -17,6 +17,7 @@ public sealed record PastedTrialRow(int Row, string Station, string Number, IRea
 public sealed record PastedTrialTable(IReadOnlyList<PastedTrialRow> Rows, IReadOnlyList<TrialInputError> Errors, int SeparatorCount)
 {
     public bool IsValid => Errors.Count == 0 && Rows.Count > 0;
+    /// <summary>駅・No・進路3枠を読み込み、従来の転てつ器列も受け入れる。</summary>
     public static PastedTrialTable Parse(string text)
     {
         var errors = new List<TrialInputError>();
@@ -35,7 +36,7 @@ public sealed record PastedTrialTable(IReadOnlyList<PastedTrialRow> Rows, IReadO
             if (first && Cell(1) == "No" && Cell(2) == "進路名①" && Cell(3) == "進路名②" && Cell(4) == "進路名③")
             {
                 first = false;
-                if (Cell(0) is not ("" or "駅コード") || Cell(5) != "制御される転てつ器" || cells.Skip(6).Any(c => c != ""))
+                if (Cell(0) is not ("" or "駅コード") || (Cell(5) != "" && Cell(5) != "制御される転てつ器") || cells.Skip(6).Any(c => c != ""))
                     errors.Add(new(row, 1, "見出しの列構成が一致しません"));
                 continue;
             }

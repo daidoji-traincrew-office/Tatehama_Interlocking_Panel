@@ -1,4 +1,4 @@
-#nullable enable
+﻿#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -9,31 +9,33 @@ using Tatehama_Interlocking_Panel.Communication;
 
 namespace Tatehama_Interlocking_Panel.PointTrials;
 
-/// <summary>Entirely invented input, shared with tests. No external master or connection is read.</summary>
+/// <summary>外部データに依存しない架空設備の試験順序。</summary>
 public sealed class SyntheticTrialSource : IPointTrialSource
 {
     public const string Station = "TH999";
+    /// <summary>架空進路の操作設備を返す。</summary>
     public static TrialRoute Route(int n, bool buttons = false) => new(
-        $"TH999_{n}R", $"TH999_{n}", 2, $"TH999_{n}P", buttons ? $"TH999_{n}R" : $"TH999_{n}", buttons ? "TH999_CANCEL" : null,
-        new[] { new TrialTransition(new("TrackCircuits", $"TH999_{n}T", "Lock"), "false", "true") },
-        new[] { new TrialVisual($"TH999_DEMO{n}", "OtherLight") }, new[] { new TrialVisual($"TH999_{n}T", "TrackLight") },
-        "合成模擬契約：着点受付で同番号の鎖錠・灯を変化させ、定位で解除する。実設備には適用不可。");
+        $"TH999_{n}R", $"TH999_{n}", 2, $"TH999_{n}P", buttons ? $"TH999_{n}R" : $"TH999_{n}", buttons ? "TH999_CANCEL" : null);
     public Task<IReadOnlyList<TrialRow>> ReadAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult<IReadOnlyList<TrialRow>>(new[] {
-            new TrialRow(1, Station, "1", new[] { Route(1), Route(2, true) }, Array.Empty<string>()),
-            new TrialRow(2, Station, "1", new[] { Route(1) }, Array.Empty<string>()) });
+            new TrialRow(1, Station, "1", new[] { Route(1), Route(2, true) }),
+            new TrialRow(2, Station, "1", new[] { Route(1) }) });
     }
 }
 
-/// <summary>Sealed memory-only operation target. Cannot be constructed with a URL or ReceiveClient.</summary>
+/// <summary>受信設備と操作応答をメモリ上で再現する。</summary>
 public sealed class TrialSimulation
 {
     private readonly TrialRoute[] routes = { SyntheticTrialSource.Route(1), SyntheticTrialSource.Route(2, true) };
     private readonly Dictionary<TrialField, string> values = new();
     private long sequence;
     private string PointName(TrialRoute route) => "TH999_W" + (20 + Array.IndexOf(routes, route) + 1);
+    /// <summary>合成試験の軌道設備名を返す。</summary>
+    private string TrackName(TrialRoute route) => "TH999_" + (Array.IndexOf(routes, route) + 1) + "T";
+    /// <summary>合成試験の表示灯設備名を返す。</summary>
+    private string LampName(TrialRoute route) => "TH999_DEMO" + (Array.IndexOf(routes, route) + 1);
     public TrialFrame Current { get; private set; }
     public event Action<TrialFrame>? Received;
     public ReceiveSnapshot Snapshot { get; private set; } = new(default, default, 0, 0);
@@ -45,7 +47,7 @@ public sealed class TrialSimulation
             Set("Routes", r.Name, "DestinationButtonName", r.Destination!); Set("Routes", r.Name, "IsRouteSecured", "0");
             Set("Points", PointName(r), "State", "0");
             Set("PhysicalLevers", r.Lever, "State", "1"); Set("PhysicalButtons", r.Destination!, "IsRaised", "0");
-            Set("TrackCircuits", r.Tracks[0].Layer, "Lock", "false"); Set("Lamps", r.Lights[0].Layer, "Value", "false");
+            Set("TrackCircuits", TrackName(r), "Lock", "false"); Set("Lamps", LampName(r), "Value", "false");
         }
         Current = new(1, 0, true, true, true, new Dictionary<TrialField, string>(values));
         Publish();
@@ -60,8 +62,8 @@ public sealed class TrialSimulation
                 DestinationButtonName = r.Destination, IsRouteSecured = int.Parse(Get("Routes", r.Name, "IsRouteSecured")) }),
             PhysicalLevers = routes.Select(r => new { Name = r.Lever, State = int.Parse(Get("PhysicalLevers", r.Lever, "State")) }),
             PhysicalButtons = routes.Select(r => new { Name = r.Destination, IsRaised = int.Parse(Get("PhysicalButtons", r.Destination!, "IsRaised")) }),
-            TrackCircuits = routes.Select(r => new { Name = r.Tracks[0].Layer, On = false, Lock = Get("TrackCircuits", r.Tracks[0].Layer, "Lock") == "true" }),
-            Lamps = routes.ToDictionary(r => r.Lights[0].Layer, r => Get("Lamps", r.Lights[0].Layer, "Value") == "true"),
+            TrackCircuits = routes.Select(r => new { Name = TrackName(r), On = false, Lock = Get("TrackCircuits", TrackName(r), "Lock") == "true" }),
+            Lamps = routes.ToDictionary(r => LampName(r), r => Get("Lamps", LampName(r), "Value") == "true"),
             Points = routes.Select(r => new { Name = PointName(r), State = int.Parse(Get("Points", PointName(r), "State")) }), IlluminatedButtons = Array.Empty<object>()
         }), JsonSerializer.SerializeToElement(routes.Select((r, i) => new { Name = "TH999_SIGNAL_" + (i + 1), Phase = Get("Routes", r.Name, "IsRouteSecured") == "1" ? 3 : 1 })), sequence, sequence);
         Current = new(1, sequence, true, true, true, new Dictionary<TrialField, string>(values));
@@ -98,7 +100,7 @@ public sealed class TrialSimulation
     {
         if (secured) Set("Points", PointName(route), "State", "1");
         Set("Routes", route.Name, "IsRouteSecured", secured ? "1" : "0");
-        Set("TrackCircuits", route.Tracks[0].Layer, "Lock", secured ? "true" : "false");
-        Set("Lamps", route.Lights[0].Layer, "Value", secured ? "true" : "false");
+        Set("TrackCircuits", TrackName(route), "Lock", secured ? "true" : "false");
+        Set("Lamps", LampName(route), "Value", secured ? "true" : "false");
     }
 }

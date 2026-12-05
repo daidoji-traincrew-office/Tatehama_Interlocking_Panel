@@ -14,7 +14,7 @@ using Xunit;
 public sealed class ConnectedTrialTests
 {
     [Fact]
-    public async Task ExistingTransportAllowsTrialAndBlocksManualUntilReleased()
+    public async Task ExistingTransportBlocksOnlyTrialEquipmentUntilReleased()
     {
         using var server = Server();
         await using var connection = Connection(server);
@@ -22,19 +22,30 @@ public sealed class ConnectedTrialTests
         await connection.StartAsync(TestContext.Current.CancellationToken);
         typeof(ReceiveClient).GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(client, connection);
         client.State.BeginConnection();
-        using (var trial = client.TryBeginTrial())
+        using (var trial = client.TryBeginTrial(new[] { "EXAMPLE" }, new[] { "DESTINATION" }))
         {
             Assert.NotNull(trial);
-            Assert.Null(client.TryBeginTrial());
+            Assert.Null(client.TryBeginTrial(new[] { "OTHER" }, Array.Empty<string>()));
             Assert.True(client.IsTrialRunning);
+            Assert.True(client.IsTrialEquipment("PhysicalLevers", "EXAMPLE"));
+            Assert.True(client.IsTrialEquipment("PhysicalButtons", "DESTINATION"));
+            Assert.False(client.IsTrialEquipment("PhysicalButtons", "EXAMPLE"));
             Assert.False(await client.SendOperationAsync(PanelOperation.Lever("EXAMPLE", 2), TestContext.Current.CancellationToken));
             Assert.True(await trial.SendAsync(PanelOperation.Lever("EXAMPLE", 2), TestContext.Current.CancellationToken));
             Assert.Equal(2, client.State.Snapshot.Data.GetProperty("PhysicalLevers")[0].GetProperty("State").GetInt32());
+            Assert.False(await client.SendOperationAsync(PanelOperation.Button("DESTINATION", true), TestContext.Current.CancellationToken));
+            Assert.True(await client.SendOperationAsync(PanelOperation.Lever("OTHER", 2), TestContext.Current.CancellationToken));
+            Assert.True(await client.SendOperationAsync(PanelOperation.Button("EXAMPLE", true), TestContext.Current.CancellationToken));
+            Assert.False(await trial.SendAsync(PanelOperation.Lever("OTHER", 2), TestContext.Current.CancellationToken));
+            Assert.True(await trial.SendAsync(PanelOperation.Button("DESTINATION", true), TestContext.Current.CancellationToken));
+            Assert.True(await trial.SendAsync(PanelOperation.Button("DESTINATION", false), TestContext.Current.CancellationToken));
+            Assert.True(await trial.SendAsync(PanelOperation.Lever("EXAMPLE", 1), TestContext.Current.CancellationToken));
             // A new connection generation invalidates an outstanding trial, even if transport stays connected in this test.
             client.State.BeginConnection();
             Assert.False(await trial.SendAsync(PanelOperation.Lever("EXAMPLE", 1), TestContext.Current.CancellationToken));
         }
         Assert.False(client.IsTrialRunning);
+        Assert.False(client.IsTrialEquipment("PhysicalButtons", "DESTINATION"));
         Assert.True(await client.SendOperationAsync(PanelOperation.Lever("EXAMPLE", 1), TestContext.Current.CancellationToken));
     }
     [Fact]
@@ -46,7 +57,7 @@ public sealed class ConnectedTrialTests
         await using var client = new ReceiveClient();
         await connection.StartAsync(TestContext.Current.CancellationToken);
         typeof(ReceiveClient).GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(client, connection);
-        using var trial = client.TryBeginTrial(); Assert.NotNull(trial);
+        using var trial = client.TryBeginTrial(new[] { "FIRST", "QUEUED" }, Array.Empty<string>()); Assert.NotNull(trial);
         var first = trial.SendAsync(PanelOperation.Lever("FIRST", 2), TestContext.Current.CancellationToken);
         await gate.Entered.Task.WaitAsync(TestContext.Current.CancellationToken);
         using var cancel = new CancellationTokenSource();
@@ -81,9 +92,12 @@ public sealed class ConnectedTrialTests
     public void AmbiguousReceivedEquipmentCannotBeUsedAsEvidence()
     {
         var state = new ReceiveState();
-        state.AcceptData(JsonSerializer.SerializeToElement(new { Points = new[] { new { Name = "X", State = 0 }, new { Name = "X", State = 1 } } }));
+        state.StartScheduledReceiveMonitoring();
+        state.AcceptData(JsonSerializer.SerializeToElement(new { Routes = new[] { new { RouteName = "X", IsRouteSecured = 0 }, new { RouteName = "X", IsRouteSecured = 1 } } }));
         state.AcceptSignals(JsonSerializer.SerializeToElement(Array.Empty<object>()));
-        Assert.False(TrialFrameReader.Read(state, true, true).Fresh);
+        var frame = TrialFrameReader.Read(state, true, true);
+        Assert.False(frame.Fresh);
+        Assert.Null(frame.Get("Routes", "X", "IsRouteSecured"));
     }
     private static TestServer Server() => new(new WebHostBuilder().ConfigureServices(s =>
     { s.AddRouting(); s.AddSignalR(); s.AddSingleton<Gate>(); }).Configure(app =>
@@ -99,6 +113,8 @@ public sealed class ConnectedTrialTests
     }
     public sealed class TrialHub(Gate gate) : Hub
     {
+        /// <summary>着点操作を実通信と同じ契約で応答する。</summary>
+        public JsonElement SetDestinationButtonState(JsonElement operation) => operation;
         public async Task<JsonElement> SetPhysicalLeverData(JsonElement operation)
         {
             gate.Names.Add(operation.GetProperty("Name").GetString()!);
