@@ -43,7 +43,7 @@ public sealed partial class SvgTestWindow
         private string viewStation;
         private readonly HashSet<string> operatedLevers = new();
         private readonly Dictionary<string, PanelOperation> releases = new();
-        private TrialRoute? pendingDestination;
+        private (TrialRoute Route, bool IsSquare)? pendingDestination;
         public string Station { get; }
 
         /// <summary>開いている通常盤の駅を取得する。</summary>
@@ -185,11 +185,11 @@ public sealed partial class SvgTestWindow
 
         /// <summary>選択駅の開いている盤をまとめ、進路を操作できる発点と着点を探す。</summary>
         private static (TrialOrigin? Origin, TrialDestination? Destination, string? Error) FindControls(
-            IReadOnlyList<(SvgTestWindow Window, TrialCatalog Catalog)> controls, TrialRoute route)
+            IReadOnlyList<(SvgTestWindow Window, TrialCatalog Catalog)> controls, TrialRoute route, bool? useSquare = null)
         {
             var catalog = new TrialCatalog(controls.SelectMany(item => item.Catalog.Origins).ToArray(),
                 controls.SelectMany(item => item.Catalog.Destinations).ToArray());
-            return catalog.FindControls(route.Lever, route.Direction, route.Destination);
+            return catalog.FindControls(route.Lever, route.Direction, route.Destination, useSquare);
         }
 
         /// <summary>照合済みの設備を、その設備を列挙した盤のレイヤーに対応付ける。</summary>
@@ -240,7 +240,7 @@ public sealed partial class SvgTestWindow
             try
             {
                 sent = await session.SendAsync(operation, token);
-                if (sent && destination != null) pendingDestination = route;
+                if (sent && destination != null) pendingDestination = (route, destination.IsSquare);
                 return sent;
             }
             finally { if (!sent) undo(); }
@@ -260,9 +260,10 @@ public sealed partial class SvgTestWindow
 
             var pending = pendingDestination;
             pendingDestination = null;
-            if (pending is not { } selection || selection.Destination != name) return false;
+            if (pending is not { } selection || selection.Route.Destination != name) return false;
+            if (selection.IsSquare && !await WaitForSquareOriginAsync(selection.Route, token)) return false;
             var controls = ReadControls().ToArray();
-            var (_, selectedDestination, _) = FindControls(controls, selection);
+            var (_, selectedDestination, _) = FindControls(controls, selection.Route, selection.IsSquare);
             if (selectedDestination == null) return false;
             var destination = FindLayer(controls, selectedDestination.View, selectedDestination.Layer);
             var operation = destination.Controller.CreateOperation(destination.Layer, false, false);
@@ -273,6 +274,21 @@ public sealed partial class SvgTestWindow
                 || release.Payload.GetProperty("IsRaised").GetInt32() != 0) return false;
             releases[name] = release;
             return await session.SendAsync(operation, token);
+        }
+
+        /// <summary>角ボタンの着点操作が可能になるまで、発点操作の定時受信を待つ。</summary>
+        private async Task<bool> WaitForSquareOriginAsync(TrialRoute route, CancellationToken token)
+        {
+            string direction = route.Direction.ToString();
+            long epoch = client.State.ConnectionEpoch;
+            while (CanOperate && client.State.ConnectionEpoch == epoch)
+            {
+                token.ThrowIfCancellationRequested();
+                var frame = Current;
+                if (frame.Fresh && frame.Get("PhysicalLevers", route.Lever, "State") == direction) return true;
+                await Task.Delay(50, token);
+            }
+            return false;
         }
 
         /// <summary>同じ定時受信を試験対象の全盤に反映し、表示状態を記録する。</summary>

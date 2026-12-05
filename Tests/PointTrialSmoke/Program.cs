@@ -76,7 +76,11 @@ internal static class Program
                 typeof(ReceiveClient).GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(client, connection);
                 var simulation = server.Services.GetRequiredService<TrialSimulation>();
                 var fixture = server.Services.GetRequiredService<FixtureState>();
-                heartbeat.Tick += (_, _) => { client.State.AcceptData(fixture.Data); client.State.AcceptSignals(fixture.Signals); };
+                heartbeat.Tick += (_, _) =>
+                {
+                    if (DateTime.UtcNow < fixture.NextScheduledReceive) return;
+                    client.State.AcceptData(fixture.Data); client.State.AcceptSignals(fixture.Signals);
+                };
                 heartbeat.Start();
                 await Until(() => Field(panel, "document") != null && client.State.HasCurrentScheduledData);
                 var controller = (SvgPanelController)Field(panel, "controller")!;
@@ -282,6 +286,64 @@ internal static class Program
                 await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" });
                 trial.Close();
 
+                // 駒野と同じく、同じ設備の角ボタンと従来てこ・丸ボタンを併設する。
+                var mixedSvg = System.Xml.Linq.XDocument.Load(operationSvg);
+                var square = mixedSvg.Root!.Elements().Single(e => e.Attribute(inkscape + "label")?.Value == "TH999_2R");
+                var round = mixedSvg.Root.Elements().Single(e => e.Attribute(inkscape + "label")?.Value == "TH999_1P");
+                var lever = mixedSvg.Root.Elements().Single(e => e.Attribute(inkscape + "label")?.Value == "TH999_1");
+                var squarePair = new System.Xml.Linq.XElement(square);
+                squarePair.SetAttributeValue(inkscape + "label", "TH999_2R_2P");
+                squarePair.SetAttributeValue("id", "mixed-square-2");
+                var upperLamp = squarePair.Descendants().Single(e => e.Attribute(inkscape + "label")?.Value == "ButtonLamp");
+                var lowerLamp = new System.Xml.Linq.XElement(upperLamp);
+                upperLamp.SetAttributeValue(inkscape + "label", "ButtonUpperLamp");
+                lowerLamp.SetAttributeValue(inkscape + "label", "ButtonLowerLamp");
+                upperLamp.Parent!.Add(lowerLamp);
+                square.ReplaceWith(squarePair);
+                mixedSvg.Root.Elements().Single(e => e.Attribute(inkscape + "label")?.Value == "TH999_2P").Remove();
+                var secondLever = new System.Xml.Linq.XElement(lever);
+                secondLever.SetAttributeValue(inkscape + "label", "TH999_2");
+                secondLever.SetAttributeValue("id", "mixed-lever-2");
+                var secondRound = new System.Xml.Linq.XElement(round);
+                secondRound.SetAttributeValue(inkscape + "label", "TH999_2P");
+                secondRound.SetAttributeValue("id", "mixed-round-2");
+                var firstSquare = new System.Xml.Linq.XElement(square);
+                firstSquare.SetAttributeValue(inkscape + "label", "TH999_1P");
+                firstSquare.SetAttributeValue("id", "mixed-square-1");
+                // 同名レイヤーは使わず、通常盤の空白補正で丸着点を同じ設備へ解決する。
+                round.SetAttributeValue(inkscape + "label", "TH999_1P ");
+                secondRound.SetAttributeValue(inkscape + "label", "TH999_2P ");
+                mixedSvg.Root.Add(secondLever, secondRound, firstSquare);
+                mixedSvg.Save(operationSvg);
+                fixture.MixedControls = true;
+                fixture.DelayOperationReceive = true;
+                await File.AppendAllTextAsync(routePath, "\nTH999_2RT\tTH999_90P\nTH999_2R1P\tTH999_1P");
+                Reset();
+                int mixedLoad = (int)Field(panel, "loadVersion")!;
+                ((Button)Field(panel, "reload")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => (int)Field(panel, "loadVersion")! > mixedLoad && Field(panel, "loadCancellation") == null);
+                controller = (SvgPanelController)Field(panel, "controller")!;
+                controller.SoundRequested -= (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), panel,
+                    typeof(SvgTestWindow).GetMethod("PlayOperationSound", BindingFlags.Instance | BindingFlags.NonPublic)!);
+                foreach (var item in new[] { (Route: "TH999_2R", Mode: "Square"), (Route: "TH999_2RT", Mode: "Lever"), (Route: "TH999_1R", Mode: "") })
+                {
+                    trial = await Open($"TH999\t1\t{item.Route}\t\t");
+                    Check(((Button)Field(trial, "start")!).IsEnabled, ((TextBox)Field(trial, "errors")!).Text);
+                    await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" }, atJudgment: () =>
+                    {
+                        if (item.Mode.Length > 0)
+                        {
+                            var modes = (IDictionary)Field(controller, "originPresentations")!;
+                            var origin = modes["TH999_2"]!;
+                            Check(origin.GetType().GetField("Kind")!.GetValue(origin)?.ToString() == item.Mode,
+                                item.Route + " selects the matching origin and destination presentation");
+                        }
+                        return Task.CompletedTask;
+                    });
+                    Reset();
+                }
+                Check(fixture.DelayedOriginResponses > 0, "square origin response precedes its scheduled receive");
+                trial.Close();
                 Console.WriteLine("PASS: local SignalR transport, split SVG views, bundled TSV/BOM/read/syntax validation, duplicate No/sparse slots, exact received route mapping, inventory lamps/tracks independent of point expectations, one judgment per first-occurrence row, mixed/duplicate-only operations and separate totals, sorted named results including failures, optional NG reason, selective manual input restriction, automatic/manual station control, stations without central control, recovery, duplicate ownership, reload and panel reopening during visual judgment, repeated same-station runs, retained trial windows after panel reopening, and silent 630Hz visual judgment loop/end on OK/NG/cancellation.");
                 result = 0;
 
@@ -454,9 +516,23 @@ internal static class Program
         private async Task<JsonElement> Apply(PanelOperation operation)
         {
             CommandCount++;
-            if (!fixture.Apply(operation) && !await simulation.SendAsync(operation, CancellationToken.None)) throw new HubException("Unknown fixture equipment");
-            await Clients.Caller.SendAsync("ReceiveData", fixture.Data);
-            await Clients.Caller.SendAsync("ReceiveSignalData", fixture.Signals);
+            var effective = fixture.MixedControls && operation.Collection == "PhysicalButtons" && operation.Name == "TH999_90P"
+                ? PanelOperation.Button("TH999_2P", operation.Payload.GetProperty("IsRaised").GetInt32() == 1) : operation;
+            if (!fixture.Apply(operation) && !await simulation.SendAsync(effective, CancellationToken.None)) throw new HubException("Unknown fixture equipment");
+            if (fixture.DelayOperationReceive)
+            {
+                if (operation.Collection == "PhysicalLevers" && operation.Name == "TH999_2"
+                    && operation.Payload.GetProperty("State").GetInt32() == 2)
+                {
+                    fixture.NextScheduledReceive = DateTime.UtcNow.AddMilliseconds(350);
+                    fixture.DelayedOriginResponses++;
+                }
+            }
+            else
+            {
+                await Clients.Caller.SendAsync("ReceiveData", fixture.Data);
+                await Clients.Caller.SendAsync("ReceiveSignalData", fixture.Signals);
+            }
             return operation.Payload;
         }
     }
@@ -469,6 +545,14 @@ internal static class Program
         public bool HasCentralControl { get; set; } = true;
         /// <summary>進路確保と表示変化を別々の定時受信で再現する。</summary>
         public bool DelayDisplay { get; set; }
+        /// <summary>角・従来操作を併設した追加進路を配信する。</summary>
+        public bool MixedControls { get; set; }
+        /// <summary>操作時の即時通知を省き、250msの定時受信だけで追従させる。</summary>
+        public bool DelayOperationReceive { get; set; }
+        /// <summary>発点応答が先行するよう、次回定時受信の最短時刻を指定する。</summary>
+        public DateTime NextScheduledReceive { get; set; }
+        /// <summary>定時受信を待たずに応答した重複発点の操作回数。</summary>
+        public int DelayedOriginResponses { get; set; }
         private DateTime displayStarted;
         /// <summary>最後の着点操作から経過した時間を取得する。</summary>
         public TimeSpan DisplayElapsed => DateTime.UtcNow - displayStarted;
@@ -485,6 +569,17 @@ internal static class Program
             get
             {
                 var data = JsonNode.Parse(simulation.Snapshot.Data.GetRawText())!.AsObject();
+                if (MixedControls)
+                {
+                    var source = data["Routes"]!.AsArray().Single(r => r!["RouteName"]!.GetValue<string>() == "TH999_2R")!;
+                    foreach (var alias in new[] { (Route: "TH999_2RT", Destination: "TH999_90P"), (Route: "TH999_2R1P", Destination: "TH999_1P") })
+                    {
+                        var route = source.DeepClone();
+                        route["RouteName"] = alias.Route;
+                        route["DestinationButtonName"] = alias.Destination;
+                        data["Routes"]!.AsArray().Add(route);
+                    }
+                }
                 if (DelayDisplay)
                 {
                     if (!ShowDelayedLamp)
@@ -494,7 +589,8 @@ internal static class Program
                 }
                 data["PhysicalKeyLevers"] = new JsonArray();
                 data["PhysicalLevers"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_90", State = unrelatedLever }));
-                data["PhysicalButtons"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_90P", IsRaised = unrelatedButton }));
+                int raised = MixedControls ? data["PhysicalButtons"]!.AsArray().Single(b => b!["Name"]!.GetValue<string>() == "TH999_2P")!["IsRaised"]!.GetValue<int>() : unrelatedButton;
+                data["PhysicalButtons"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_90P", IsRaised = raised }));
                 if (HasCentralControl)
                 {
                     data["PhysicalKeyLevers"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_81", State = StationControl ? 0 : 2, IsKeyInserted = true }));
@@ -515,7 +611,11 @@ internal static class Program
                 StationControl = operation.Payload.GetProperty("State").GetInt32() == 0;
             }
             else if (operation.Collection == "PhysicalLevers" && operation.Name == "TH999_90") unrelatedLever = operation.Payload.GetProperty("State").GetInt32();
-            else if (operation.Collection == "PhysicalButtons" && operation.Name == "TH999_90P") unrelatedButton = operation.Payload.GetProperty("IsRaised").GetInt32();
+            else if (operation.Collection == "PhysicalButtons" && operation.Name == "TH999_90P")
+            {
+                if (MixedControls) return false;
+                unrelatedButton = operation.Payload.GetProperty("IsRaised").GetInt32();
+            }
             else return false;
             return true;
         }
