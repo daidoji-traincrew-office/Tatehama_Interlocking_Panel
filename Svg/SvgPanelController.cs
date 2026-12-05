@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -168,11 +168,12 @@ namespace Tatehama_Interlocking_Panel.Svg
         public event Action<string> SoundRequested;
 
         /// <summary>レイヤー所属の動作要素を記録する。</summary>
-        public SvgPanelController(SvgPanelDocument document, NumberWindowCharacterPatterns patterns = null, TimeProvider clock = null)
+        public SvgPanelController(SvgPanelDocument document, NumberWindowCharacterPatterns patterns = null, TimeProvider clock = null, string panelStation = null)
         {
             this.document = document;
             this.clock = clock ?? TimeProvider.System;
             this.patterns = patterns;
+            this.panelStation = Regex.IsMatch(panelStation ?? "", @"\ATH[0-9]+\z", RegexOptions.CultureInvariant) ? panelStation : null;
             labels = document.Layers.ToDictionary(layer => layer, layer => document.GetOperations(layer).Select(part => part.Label).Distinct().ToArray());
             TrialRemoteStations = ReadTrialRemoteStations().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             foreach (var layer in document.Layers)
@@ -218,7 +219,10 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (operations.Contains("Button") && values.ContainsKey("PhysicalButtons/" + name)) return true;
             if (operations.Contains("NumberWindow") && values.ContainsKey("Retsubans/" + name)) return true;
             if (operations.Contains("TrackLight") && TryLayerTrack(name, out _, out _, requireUniqueTrack)) return true;
+            if (operations.Contains("TrackLight") && TryDirectionTrack(name, out _, out _, out _, out _)) return true;
             if (!operations.Contains("OtherLight") && !operations.Contains("AcrylicLight")) return false;
+            if (values.ContainsKey("PhysicalKeyLevers/" + name) && (operations.Contains("KeyLever_Handle") || operations.Contains("KeyLever_Key"))) return true;
+            if (TryDirectionLamp(name, out _, out _)) return true;
             if (TryPointCondition(name, out string pointName, out _) && values.ContainsKey("Points/" + pointName)) return true;
             var lamps = Property(snapshot.Data, "Lamps");
             if (lamps.ValueKind == JsonValueKind.Object && lamps.TryGetProperty(name, out var lamp)
@@ -254,7 +258,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             illuminated.Clear();
             var previousValues = new Dictionary<string, JsonElement>(values);
             values.Clear();
-            foreach (string collection in new[] { "TrackCircuits", "Points", "PhysicalLevers", "PhysicalKeyLevers", "PhysicalButtons", "Retsubans" })
+            foreach (string collection in new[] { "TrackCircuits", "Points", "PhysicalLevers", "PhysicalKeyLevers", "PhysicalButtons", "Retsubans", "Directions" })
             {
                 var array = Property(snapshot.Data, collection);
                 if (array.ValueKind != JsonValueKind.Array) continue;
@@ -266,6 +270,8 @@ namespace Tatehama_Interlocking_Panel.Svg
                     values[key] = value;
                 }
             }
+            RememberDirections();
+            directionTracks.Clear();
             ResolveEquipmentNames(snapshot);
             UpdateOriginPresentations(snapshot, previousValues, playSounds);
             var previousSquareDestinations = new HashSet<string>(squareDestinations, StringComparer.Ordinal);
@@ -343,7 +349,13 @@ namespace Tatehama_Interlocking_Panel.Svg
                     mapped = true;
                     if (legacy.Press == null && !legacy.SourceLit && !legacy.DestinationLit) messages.Add($"仮ボタン操作候補なし・複数候補: {layer.Label}");
                 }
-                if (operations.Contains("TrackLight") && TryLayerTrack(name, out var track, out bool enabled))
+                if (operations.Contains("TrackLight") && TryDirectionTrack(name, out var directionTrack, out string directionName, out int directionSide, out bool directionEnabled))
+                {
+                    directionTracks[layer] = (directionTrack, directionName, directionSide, directionEnabled);
+                    ApplyDirectionTrack(layer, directionTrack, directionName, directionSide, directionEnabled);
+                    mapped = true;
+                }
+                else if (operations.Contains("TrackLight") && TryLayerTrack(name, out var track, out bool enabled))
                 {
                     document.SetLight(layer, "TrackLight", !enabled ? 0 : Boolean(track, "On") ? 2 : Boolean(track, "Lock") ? 1 : 0);
                     mapped = true;
@@ -414,6 +426,18 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>同名の表示灯・信号と転てつ器の定位反位表示を反映する。</summary>
         private bool ApplyLight(SvgPart layer, string name, ReceiveSnapshot snapshot)
         {
+            if ((labels[layer].Contains("KeyLever_Handle") || labels[layer].Contains("KeyLever_Key"))
+                && values.TryGetValue("PhysicalKeyLevers/" + name, out var release))
+            {
+                SetLights(layer, Integer(release, "State") == 2, 4);
+                return true;
+            }
+            if (TryDirectionLamp(name, out var direction, out int side))
+            {
+                int current = Integer(direction, "State");
+                SetLights(layer, side == 1 ? current == 0 || current == 2 : current == side, 4);
+                return true;
+            }
             bool mapped = false;
             if (TryPointCondition(name, out string pointName, out int state) && values.TryGetValue("Points/" + pointName, out var point))
             {

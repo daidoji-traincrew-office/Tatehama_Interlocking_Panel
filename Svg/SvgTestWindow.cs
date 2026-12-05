@@ -263,6 +263,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (closing || closed || !IsServerMode || controller == null) return;
             if (!client.IsConnected) controller.ResetOriginPresentation();
             bool healthy = client.IsConnected && client.State.HasRecentScheduledData;
+            if (healthy) controller.RefreshDirectionLights();
             if (displayedConnectionHealthy == healthy) return;
             controller.UpdateConnection(healthy);
             displayedConnectionHealthy = healthy;
@@ -682,7 +683,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 loadedDocument.MakeEditable();
                 ReleasePanelButton();
                 document = loadedDocument;
-                controller = new SvgPanelController(document);
+                controller = new SvgPanelController(document, panelStation: Path.GetFileName(fullPath).Split('_')[0]);
                 displayedConnectionHealthy = null;
                 controller.SoundRequested += PlayOperationSound;
                 if (!debugMode) ResetServerDisplay();
