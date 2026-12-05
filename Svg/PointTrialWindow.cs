@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Linq;
 using System.IO;
 using System.Threading;
@@ -31,6 +32,8 @@ public sealed class PointTrialWindow : Window
     private readonly LocalTsvInput input = new();
     private readonly ITrialPanel? panel;
     private readonly string dataDirectory;
+    private readonly AudioPlayer audio;
+    private readonly BuzzerPlayer buzzer;
     private CancellationTokenSource? loading;
     private Task? initialization;
     private bool closing;
@@ -52,7 +55,14 @@ public sealed class PointTrialWindow : Window
 
     /// <summary>通常盤に接続する試験窓を作成する。データフォルダは検証時のみ差し替える。</summary>
     public PointTrialWindow(ITrialPanel? panel, string? dataDirectory = null)
+        : this(panel, dataDirectory, new AudioPlayer()) { }
+
+    /// <summary>音声出力を差し替えた試験窓を作成し、終了時に音声資源を解放する。</summary>
+    internal PointTrialWindow(ITrialPanel? panel, string? dataDirectory, AudioPlayer audio)
     {
+        this.audio = audio;
+        buzzer = new BuzzerPlayer(audio);
+        audio.PlaybackFailed += TraceAudioFailure;
         this.panel = panel;
         this.dataDirectory = dataDirectory ?? Path.Combine(AppContext.BaseDirectory, "Data");
         Title = "ポイント試験（結果は画面表示のみ）"; Width = 900; Height = 720;
@@ -96,6 +106,8 @@ public sealed class PointTrialWindow : Window
         ng.Click += (_, _) => judgment?.TrySetResult(new(false, reason.Text.Trim()));
         Closed += (_, _) =>
         {
+            TryAudio(buzzer.Dispose);
+            TryAudio(audio.Dispose);
             (this.panel as IDisposable)?.Dispose();
         };
         Closing += OnClosing;
@@ -279,8 +291,28 @@ public sealed class PointTrialWindow : Window
     {
         judgment = new(TaskCreationOptions.RunContinuationsAsynchronously);
         reason.Clear(); ok.IsEnabled = ng.IsEnabled = true;
-        try { return await judgment.Task.WaitAsync(token); }
-        finally { ok.IsEnabled = ng.IsEnabled = false; judgment = null; }
+        try
+        {
+            TryAudio(() => buzzer.Start(630));
+            return await judgment.Task.WaitAsync(token);
+        }
+        finally
+        {
+            TryAudio(buzzer.Stop);
+            ok.IsEnabled = ng.IsEnabled = false; judgment = null;
+        }
     }
 
+    /// <summary>音源や出力機器の失敗を記録し、目視判定と復旧を続行する。</summary>
+    private static void TryAudio(Action action)
+    {
+        try { action(); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException
+            or InvalidOperationException or NotSupportedException or FormatException or NAudio.MmException
+            or Win32Exception or AggregateException)
+        { TraceAudioFailure(e); }
+    }
+
+    /// <summary>非同期の音声失敗を判定操作へ伝播せずに記録する。</summary>
+    private static void TraceAudioFailure(Exception error) => Trace.WriteLine("ポイント試験の音声再生失敗：" + error);
 }

@@ -22,6 +22,9 @@ namespace Tatehama_Interlocking_Panel
         /// <summary>非同期の再生失敗を作成元UIスレッドへ通知する。</summary>
         public event Action<Exception> PlaybackFailed;
 
+        /// <summary>自然終了・個別停止・全停止で終了した再生枠を作成元UIスレッドへ通知する。</summary>
+        internal event Action<Guid> PlaybackEnded;
+
         /// <summary>再生中と今後再生する音の音量を0～1で指定する。機器全体の音量は変えない。</summary>
         public double Volume
         {
@@ -33,7 +36,7 @@ namespace Tatehama_Interlocking_Panel
                 if (!double.IsFinite(value) || value < 0 || value > 1)
                     throw new ArgumentOutOfRangeException(nameof(value));
                 volume = value;
-                foreach (var player in players.Values) player.Source.Volume = (float)value;
+                foreach (var player in players.Values) player.Source.Volume = player.IsMuted ? 0 : (float)value;
             }
         }
 
@@ -57,7 +60,8 @@ namespace Tatehama_Interlocking_Panel
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (!players.ContainsKey(id)) return;
-                        Stop(id);
+                        try { Stop(id); }
+                        catch (Exception error) { PlaybackFailed?.Invoke(error); }
                         if (args.Exception != null) PlaybackFailed?.Invoke(args.Exception);
                     }));
                 };
@@ -78,19 +82,35 @@ namespace Tatehama_Interlocking_Panel
         public void Stop(Guid id)
         {
             VerifyAccess();
-            if (players.Remove(id, out var player)) player.Dispose();
+            if (!players.Remove(id, out var player)) return;
+            try { player.Dispose(); }
+            finally { PlaybackEnded?.Invoke(id); }
+        }
+
+        /// <summary>指定した再生枠だけを消音または消音解除する。共通音量は変更しない。</summary>
+        internal void SetMuted(Guid id, bool muted)
+        {
+            VerifyAccess();
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (!players.TryGetValue(id, out var player)) return;
+            player.IsMuted = muted;
+            player.Source.Volume = muted ? 0 : (float)volume;
         }
 
         /// <summary>再生中の音をすべて停止して音声資源を解放する。</summary>
         public void StopAll()
         {
             VerifyAccess();
-            var activePlayers = new List<Playback>(players.Values);
+            var activePlayers = new List<KeyValuePair<Guid, Playback>>(players);
             players.Clear();
             List<Exception> errors = null;
             foreach (var player in activePlayers)
             {
-                try { player.Dispose(); }
+                try
+                {
+                    try { player.Value.Dispose(); }
+                    finally { PlaybackEnded?.Invoke(player.Key); }
+                }
                 catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
             }
             if (errors != null) throw new AggregateException(errors);
@@ -102,13 +122,14 @@ namespace Tatehama_Interlocking_Panel
             if (disposed) return;
             disposed = true;
             try { StopAll(); }
-            finally { PlaybackFailed = null; }
+            finally { PlaybackFailed = null; PlaybackEnded = null; }
         }
 
         private sealed class Playback : IDisposable
         {
             private readonly IWavePlayer output;
             public PcmSource Source { get; }
+            public bool IsMuted { get; set; }
             public Playback(IWavePlayer output, PcmSource source) { this.output = output; Source = source; }
             public void Dispose()
             {
