@@ -38,6 +38,7 @@ internal static class Program
         string routePath = Path.Combine(dataDirectory, "RouteP.tsv");
         File.WriteAllText(routePath, "進路名\t着点名\nTH999_1R\tTH999_1P\nTH999_2R\tTH999_2P", new System.Text.UTF8Encoding(true));
         string operationSvg = Path.Combine(splitDirectory, "TH999_Test-operation.svg"), displaySvg = Path.Combine(splitDirectory, "TH999_Test-display.svg");
+        string remoteSvg = Path.Combine(splitDirectory, "TH998_Test-remote.svg");
         var original = System.Xml.Linq.XDocument.Load(Path.GetFullPath(args[0]));
         System.Xml.Linq.XNamespace inkscape = "http://www.inkscape.org/namespaces/inkscape";
         foreach (bool display in new[] { false, true })
@@ -286,6 +287,52 @@ internal static class Program
                 await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" });
                 trial.Close();
 
+                // 別駅の盤にある遠制てこで論理駅を選び、同じ物理駅の表示盤も観測する。
+                peers.Remove(panel);
+                panel.Close();
+                await Until(() => panelClosed);
+                ConfigureStation(displayPanel, "TH998");
+                fixture.HasCentralControl = false;
+                Reset();
+                trial = await Open("TH999\t1\tTH999_1R\t\t");
+                Check(((ComboBox)Field(trial, "station")!).Items.Count == 0
+                    && !((Button)Field(trial, "start")!).IsEnabled, "remote display lamps and tracks alone do not offer a trial station");
+                var remoteDocument = System.Xml.Linq.XDocument.Load(operationSvg);
+                foreach (var layer in remoteDocument.Root!.Elements().Where(e => e.Attribute(inkscape + "groupmode")?.Value == "layer"))
+                {
+                    string? label = layer.Attribute(inkscape + "label")?.Value;
+                    if (label?.StartsWith("TH999_", StringComparison.Ordinal) == true)
+                        layer.SetAttributeValue(inkscape + "label", "TH998-" + label);
+                }
+                remoteDocument.Save(remoteSvg);
+                panel = new SvgTestWindow(remoteSvg, client, debugMode: false);
+                ConfigureStation(panel, "TH998");
+                panelClosed = false;
+                panel.Closed += (_, _) => panelClosed = true;
+                peers.Add(panel);
+                panel.Show();
+                await Until(() => Field(panel, "document") != null && Field(panel, "loadCancellation") == null);
+                controller = (SvgPanelController)Field(panel, "controller")!;
+                controller.SoundRequested -= (Action<string>)Delegate.CreateDelegate(typeof(Action<string>), panel,
+                    typeof(SvgTestWindow).GetMethod("PlayOperationSound", BindingFlags.Instance | BindingFlags.NonPublic)!);
+                RefreshPanels(trial);
+                Check(((ComboBox)Field(trial, "station")!).Items.Cast<string>().SequenceEqual(new[] { "TH999" })
+                    && ((Button)Field(trial, "start")!).IsEnabled, "remote route levers offer the logical station rather than the host station");
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" });
+                Check(ResultRows(trial).All(row => Value(row, "論理駅") == "TH999" && Value(row, "表示元") == "TH998"),
+                    "remote results retain the logical station and physical host station");
+                peers.Remove(panel);
+                panel.Close();
+                await Until(() => panelClosed);
+                RefreshPanels(trial);
+                Check(((ComboBox)Field(trial, "station")!).Items.Count == 0
+                    && !((Button)Field(trial, "start")!).IsEnabled, "closing the remote route panel removes its trial station");
+                trial.Close();
+                fixture.HasCentralControl = true;
+                Reset();
+                ConfigureStation(displayPanel);
+                await ReopenOperationPanel();
+
                 // 駒野と同じく、同じ設備の角ボタンと従来てこ・丸ボタンを併設する。
                 var mixedSvg = System.Xml.Linq.XDocument.Load(operationSvg);
                 var square = mixedSvg.Root!.Elements().Single(e => e.Attribute(inkscape + "label")?.Value == "TH999_2R");
@@ -391,7 +438,7 @@ internal static class Program
             finally
             {
                 heartbeat.Stop(); displayPanel.Close(); if (!panelClosed) panel.Close(); await client.DisposeAsync();
-                File.Delete(inputPath); File.Delete(routePath); File.Delete(operationSvg); File.Delete(displaySvg);
+                File.Delete(inputPath); File.Delete(routePath); File.Delete(operationSvg); File.Delete(displaySvg); File.Delete(remoteSvg);
                 Directory.Delete(dataDirectory); Directory.Delete(splitDirectory); app.Shutdown(result);
             }
         };
@@ -621,8 +668,8 @@ internal static class Program
         }
     }
     /// <summary>通常盤に試験対象の物理駅を設定する。</summary>
-    private static void ConfigureStation(SvgTestWindow panel) => typeof(SvgTestWindow)
-        .GetMethod("ConfigureTrialStation", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(panel, new object[] { "TH999" });
+    private static void ConfigureStation(SvgTestWindow panel, string station = "TH999") => typeof(SvgTestWindow)
+        .GetMethod("ConfigureTrialStation", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(panel, new object[] { station });
     /// <summary>駅選択窓と同じ契機で、現在開いている盤を試験窓へ反映する。</summary>
     private static void RefreshPanels(PointTrialWindow window) => typeof(PointTrialWindow)
         .GetMethod("RefreshAvailablePanels", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, null);

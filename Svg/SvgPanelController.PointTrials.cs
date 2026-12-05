@@ -12,6 +12,20 @@ public sealed partial class SvgPanelController
 {
     private readonly string trialObservationScope = Guid.NewGuid().ToString("N");
 
+    /// <summary>このSVGに遠制の進路てこがある駅番号。</summary>
+    internal IReadOnlyList<string> TrialRemoteStations { get; }
+
+    /// <summary>受信データに依存せず、遠制の進路てこから対象駅を取得する。</summary>
+    private IEnumerable<string> ReadTrialRemoteStations()
+    {
+        foreach (var (layer, parts) in labels)
+        {
+            if (!parts.Contains("Lever_Handle")) continue;
+            var remote = remoteEquipmentStation.Match(layer.Label ?? "");
+            if (remote.Success) yield return remote.Groups["station"].Value;
+        }
+    }
+
     /// <summary>発点選択前でも着点ボタンの対応付けと受信状態を確認する。</summary>
     public bool HasTrialDestination(SvgPart layer, string button)
     {
