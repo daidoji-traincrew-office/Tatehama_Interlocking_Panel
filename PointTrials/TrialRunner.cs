@@ -66,7 +66,8 @@ public sealed class TrialRunner
                         { Station = station, DisplayStation = row.DisplayStation });
                 }
             }
-            return results.OrderBy(r => r.Route, StringComparer.Ordinal).ThenBy(r => r.SourceRow).ThenBy(r => r.Position).ToArray();
+            return results.OrderBy(r => r.Route, TrialNumberComparer.Instance).ThenBy(r => r.Number, TrialNumberComparer.Instance)
+                .ThenBy(r => r.SourceRow).ThenBy(r => r.Position).ToArray();
         }
         finally { running = false; }
     }

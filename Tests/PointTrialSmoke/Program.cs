@@ -133,6 +133,23 @@ internal static class Program
                 Check(ResultRows(trial).Any(r => Value(r, "進路") == "TH999_MISSING" && Value(r, "理由").Contains("受信")), "unknown named route retained with mapping failure");
                 Reset();
 
+                trial = await Open("TH999\t10\tTH999_2L\t\t\nTH999\t2\tTH999_21L\t\t\nTH999\t3\tTH999_10LSC\t\t\nTH999\t1\tTH999_2L\t\t");
+                ((Button)Field(trial, "start")!).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Until(() => !trial.IsRunning);
+                var grid = (DataGrid)Field(trial, "results")!;
+                await Until(() => grid.Columns.Count > 0);
+                var expectedRoutes = new[] { "TH999_2L", "TH999_2L", "TH999_10LSC", "TH999_21L" };
+                Check(grid.Items.Cast<object>().Select(r => Value(r, "進路")).SequenceEqual(expectedRoutes), "initial results use numeric route order");
+                Check(grid.Items.Cast<object>().Select(r => Value(r, "No")).SequenceEqual(new[] { "1", "10", "3", "2" }), "equal routes use numeric No order");
+                SortBy(grid, "No");
+                Check(grid.Items.Cast<object>().Select(r => Value(r, "No")).SequenceEqual(new[] { "1", "2", "3", "10" }), "No column sorts numerically ascending");
+                SortBy(grid, "No");
+                Check(grid.Items.Cast<object>().Select(r => Value(r, "No")).SequenceEqual(new[] { "10", "3", "2", "1" }), "No column sorts numerically descending");
+                SortBy(grid, "進路");
+                Check(grid.Items.Cast<object>().Select(r => Value(r, "進路")).SequenceEqual(expectedRoutes), "route column sorts numerically ascending");
+                SortBy(grid, "進路");
+                Check(grid.Items.Cast<object>().Select(r => Value(r, "進路")).SequenceEqual(expectedRoutes.Reverse()), "route column sorts numerically descending");
+
                 // 実サーバーと同じ鍵てこ・表示灯で、開始前の扱切替を確認する。
                 foreach (bool manual in new[] { false, true })
                 {
@@ -309,6 +326,9 @@ internal static class Program
     private static Window? ControlDialog() => Application.Current.Windows.Cast<Window>().SingleOrDefault(w => w.GetType().Name == "PointTrialControlDialog");
     /// <summary>画面に表示された結果を取得する。</summary>
     private static object[] ResultRows(PointTrialWindow window) => (((DataGrid)Field(window, "results")!).ItemsSource as IEnumerable)?.Cast<object>().ToArray() ?? Array.Empty<object>();
+    /// <summary>結果表の列見出しをクリックしたときと同じ処理で並べ替える。</summary>
+    private static void SortBy(DataGrid grid, string column) => typeof(DataGrid).GetMethod("PerformSort", BindingFlags.Instance | BindingFlags.NonPublic)!
+        .Invoke(grid, new object[] { grid.Columns.Single(c => c.SortMemberPath == column) });
     /// <summary>結果の文字列項目を取得する。</summary>
     private static string Value(object row, string name) => row.GetType().GetProperty(name)!.GetValue(row)?.ToString() ?? "";
     /// <summary>統合確認に必要な画面内部の状態を取得する。</summary>

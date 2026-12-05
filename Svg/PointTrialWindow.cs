@@ -1,12 +1,14 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using Tatehama_Interlocking_Panel.PointTrials;
 
 namespace Tatehama_Interlocking_Panel.Svg;
@@ -33,6 +35,7 @@ public sealed class PointTrialWindow : Window
     private bool closed;
     private PastedTrialTable? table;
     private IReadOnlyDictionary<string, string?>? destinationOverrides;
+    private IReadOnlyList<TrialCentralPair>? centralPairs;
     private ResolvedTrialSource? source;
     private CancellationTokenSource? cancel;
     private TaskCompletionSource<TrialVisualDecision>? judgment;
@@ -58,6 +61,7 @@ public sealed class PointTrialWindow : Window
         var buttons = new WrapPanel();
         foreach (var control in new UIElement[] { station, start, stop, ok, ng, reason }) buttons.Children.Add(control);
         header.Children.Add(buttons); root.Children.Add(header); root.Children.Add(results); Content = root;
+        results.Sorting += SortResults;
         progress.Text = "試験定義を読み込んでいます。開始すると通常盤の現在の接続先へ操作を送信します。";
         Loaded += async (_, _) => await LoadAsync();
         station.SelectionChanged += (_, _) =>
@@ -112,6 +116,7 @@ public sealed class PointTrialWindow : Window
         {
             await input.LoadAsync(Path.Combine(dataDirectory, "PointTest.tsv"), loading.Token);
             destinationOverrides = await TrialDestinationOverrides.LoadAsync(Path.Combine(dataDirectory, "RouteP.tsv"), loading.Token);
+            centralPairs = await TrialCentralPairs.LoadAsync(Path.Combine(dataDirectory, "CentralPairs.tsv"), loading.Token);
             if (closed) return;
             table = input.Table;
             fileName.Text = "試験順序：Data/PointTest.tsv";
@@ -139,7 +144,7 @@ public sealed class PointTrialWindow : Window
     {
         source = null; start.IsEnabled = false;
         if (closed || IsRunning || table?.IsValid != true || panel is not ITrialTablePanel resolver || station.SelectedItem is not string selected) return false;
-        var resolved = resolver.Resolve(table, selected, destinationOverrides);
+        var resolved = resolver.Resolve(table, selected, destinationOverrides, centralPairs);
         errors.Text = string.Join(Environment.NewLine, resolved.Errors);
         source = resolved.Source;
         start.IsEnabled = source?.Rows.Count > 0;
@@ -186,17 +191,45 @@ public sealed class PointTrialWindow : Window
         return trialStarted;
     }
 
-    /// <summary>進路名、元の行、進路欄の順に結果を表示する。</summary>
-    private void PresentResults(System.Collections.Generic.IEnumerable<TrialResult> output)
+    /// <summary>試験実行器から受け取った順序で結果を表示する。</summary>
+    private void PresentResults(IReadOnlyList<TrialResult> items)
     {
-        var items = output.ToArray();
         totals.Text = $"OK {items.Count(r => r.Outcome == "OK")} / NG {items.Count(r => r.Outcome == "NG")} / " +
             $"操作のみ {items.Count(r => r.Outcome == "操作のみ")} / 操作NG {items.Count(r => r.Outcome == "操作NG")} / " +
             $"その他 {items.Count(r => r.Outcome is not ("OK" or "NG" or "操作のみ" or "操作NG"))}";
-        results.ItemsSource = items.OrderBy(r => r.Route, StringComparer.Ordinal).ThenBy(r => r.SourceRow).ThenBy(r => r.Position).Select(r => new { 論理駅 = r.Station, 表示元 = r.DisplayStation, 元行 = r.SourceRow, No = r.Number,
-            進路欄 = r.Position < 0 ? "" : (r.Position + 1).ToString(), 進路 = r.Route, 結果 = r.Outcome,
-            理由 = r.Reason, 表示灯差分 = r.LightChanged, 軌道差分 = r.TrackChanged, 目視OK = r.VisualOk }).ToArray();
+        results.ItemsSource = items.Select(r => new ResultRow(r.Station, r.DisplayStation, r.SourceRow, r.Number,
+            r.Position < 0 ? "" : (r.Position + 1).ToString(), r.Route, r.Outcome, r.Reason, r.LightChanged, r.TrackChanged, r.VisualOk)).ToArray();
     }
+
+    /// <summary>進路・No列をクリックしたときも数値順で並べ替える。</summary>
+    private void SortResults(object sender, DataGridSortingEventArgs e)
+    {
+        string column = e.Column.SortMemberPath;
+        if (column is not (nameof(ResultRow.進路) or nameof(ResultRow.No))) return;
+        if (CollectionViewSource.GetDefaultView(results.ItemsSource) is not ListCollectionView view) return;
+
+        e.Handled = true;
+        bool descending = e.Column.SortDirection == ListSortDirection.Ascending;
+        bool byNumber = column == nameof(ResultRow.No);
+        var comparer = TrialNumberComparer.Instance;
+        view.CustomSort = Comparer<ResultRow>.Create((left, right) =>
+        {
+            int order = byNumber ? comparer.Compare(left.No, right.No) : comparer.Compare(left.進路, right.進路);
+            if (order != 0) return descending ? -order : order;
+            if (!byNumber)
+            {
+                order = comparer.Compare(left.No, right.No);
+                if (order != 0) return order;
+            }
+            order = left.元行.CompareTo(right.元行);
+            return order != 0 ? order : string.CompareOrdinal(left.進路欄, right.進路欄);
+        });
+        e.Column.SortDirection = descending ? ListSortDirection.Descending : ListSortDirection.Ascending;
+    }
+
+    /// <summary>試験結果表に表示する1行。</summary>
+    private sealed record ResultRow(string 論理駅, string 表示元, int 元行, string No, string 進路欄, string 進路, string 結果,
+        string 理由, bool? 表示灯差分, bool? 軌道差分, bool? 目視OK);
 
     /// <summary>自動確認後に利用者の目視OK/NGを待つ。</summary>
     private async Task<TrialVisualDecision> Judge(TrialRow row, CancellationToken token)
