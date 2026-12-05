@@ -160,7 +160,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         private readonly Dictionary<SvgPart, string> equipmentNames = new();
         private readonly HashSet<string> correctionWarnings = new(StringComparer.Ordinal);
         private static readonly Regex trackPointConditions = new Regex(@"\A(?:W(?<point>[^WNR]+?)(?<state>[NR]))+\z", RegexOptions.CultureInvariant);
-        private static readonly Regex remoteEquipmentStation = new Regex(@"\ATH[0-9]+-(?=TH[0-9]+_)", RegexOptions.CultureInvariant);
+        private static readonly Regex remoteEquipmentStation = new Regex(@"\ATH[0-9]+-(?=(?<station>TH[0-9]+)_)", RegexOptions.CultureInvariant);
 
         /// <summary>受信データに対応がない表示対象を通知する。</summary>
         public IReadOnlyList<string> Messages => messages;
@@ -174,6 +174,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             this.clock = clock ?? TimeProvider.System;
             this.patterns = patterns;
             labels = document.Layers.ToDictionary(layer => layer, layer => document.GetOperations(layer).Select(part => part.Label).Distinct().ToArray());
+            TrialRemoteStations = ReadTrialRemoteStations().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             foreach (var layer in document.Layers)
                 if (labels[layer].Length > 0 && !IsCableFailure(layer.Label ?? "")) messages.Add($"受信データ未照合: {layer.Label}");
         }

@@ -14,13 +14,17 @@ namespace Tatehama_Interlocking_Panel
         private double volume = 1;
         private bool disposed;
 
-        public AudioPlayer() : this(() => new WaveOutEvent { DesiredLatency = 100 }) { }
+        /// <summary>WinMMを使用する音声再生器を作成する。</summary>
+        public AudioPlayer() { }
 
         // 音声機器に依存せず、実際のWAV読み取りと再生枠の寿命を検証するための差し替え口。
         internal AudioPlayer(Func<IWavePlayer> createOutput) => this.createOutput = createOutput;
 
         /// <summary>非同期の再生失敗を作成元UIスレッドへ通知する。</summary>
         public event Action<Exception> PlaybackFailed;
+
+        /// <summary>自然終了・個別停止・全停止で終了した再生枠を作成元UIスレッドへ通知する。</summary>
+        internal event Action<Guid> PlaybackEnded;
 
         /// <summary>再生中と今後再生する音の音量を0～1で指定する。機器全体の音量は変えない。</summary>
         public double Volume
@@ -33,7 +37,7 @@ namespace Tatehama_Interlocking_Panel
                 if (!double.IsFinite(value) || value < 0 || value > 1)
                     throw new ArgumentOutOfRangeException(nameof(value));
                 volume = value;
-                foreach (var player in players.Values) player.Source.Volume = (float)value;
+                foreach (var player in players.Values) player.Source.Volume = player.IsMuted ? 0 : (float)value;
             }
         }
 
@@ -49,7 +53,12 @@ namespace Tatehama_Interlocking_Panel
             Guid id = Guid.NewGuid();
             try
             {
-                output = createOutput();
+                // ループ中に再生スレッドが一時的に遅れても、キューに残った音を再生できるようにする。
+                output = createOutput?.Invoke() ?? new WaveOutEvent
+                {
+                    DesiredLatency = loop ? 240 : 100,
+                    NumberOfBuffers = loop ? 6 : 2
+                };
                 players.Add(id, new Playback(output, source));
                 output.PlaybackStopped += (_, args) =>
                 {
@@ -57,7 +66,8 @@ namespace Tatehama_Interlocking_Panel
                     Dispatcher.BeginInvoke(new Action(() =>
                     {
                         if (!players.ContainsKey(id)) return;
-                        Stop(id);
+                        try { Stop(id); }
+                        catch (Exception error) { PlaybackFailed?.Invoke(error); }
                         if (args.Exception != null) PlaybackFailed?.Invoke(args.Exception);
                     }));
                 };
@@ -78,19 +88,35 @@ namespace Tatehama_Interlocking_Panel
         public void Stop(Guid id)
         {
             VerifyAccess();
-            if (players.Remove(id, out var player)) player.Dispose();
+            if (!players.Remove(id, out var player)) return;
+            try { player.Dispose(); }
+            finally { PlaybackEnded?.Invoke(id); }
+        }
+
+        /// <summary>指定した再生枠だけを消音または消音解除する。共通音量は変更しない。</summary>
+        internal void SetMuted(Guid id, bool muted)
+        {
+            VerifyAccess();
+            ObjectDisposedException.ThrowIf(disposed, this);
+            if (!players.TryGetValue(id, out var player)) return;
+            player.IsMuted = muted;
+            player.Source.Volume = muted ? 0 : (float)volume;
         }
 
         /// <summary>再生中の音をすべて停止して音声資源を解放する。</summary>
         public void StopAll()
         {
             VerifyAccess();
-            var activePlayers = new List<Playback>(players.Values);
+            var activePlayers = new List<KeyValuePair<Guid, Playback>>(players);
             players.Clear();
             List<Exception> errors = null;
             foreach (var player in activePlayers)
             {
-                try { player.Dispose(); }
+                try
+                {
+                    try { player.Value.Dispose(); }
+                    finally { PlaybackEnded?.Invoke(player.Key); }
+                }
                 catch (Exception error) { (errors ??= new List<Exception>()).Add(error); }
             }
             if (errors != null) throw new AggregateException(errors);
@@ -102,13 +128,14 @@ namespace Tatehama_Interlocking_Panel
             if (disposed) return;
             disposed = true;
             try { StopAll(); }
-            finally { PlaybackFailed = null; }
+            finally { PlaybackFailed = null; PlaybackEnded = null; }
         }
 
         private sealed class Playback : IDisposable
         {
             private readonly IWavePlayer output;
             public PcmSource Source { get; }
+            public bool IsMuted { get; set; }
             public Playback(IWavePlayer output, PcmSource source) { this.output = output; Source = source; }
             public void Dispose()
             {
@@ -122,6 +149,7 @@ namespace Tatehama_Interlocking_Panel
         private sealed class PcmSource : IWaveProvider, IDisposable
         {
             private readonly object gate = new object();
+            private readonly MemoryStream loopFile;
             private readonly WaveFileReader reader;
             private readonly VolumeWaveProvider16 provider;
             private readonly bool loop;
@@ -129,15 +157,22 @@ namespace Tatehama_Interlocking_Panel
             public WaveFormat WaveFormat => reader.WaveFormat;
             public float Volume { set { lock (gate) provider.Volume = value; } }
 
+            /// <summary>ループ音は再生前に読み込み、再生中のファイルアクセスをなくす。</summary>
             public PcmSource(string path, bool loop, float volume)
             {
-                reader = new WaveFileReader(path);
                 try
                 {
+                    loopFile = loop ? new MemoryStream(File.ReadAllBytes(path), writable: false) : null;
+                    reader = loop ? new WaveFileReader(loopFile) : new WaveFileReader(path);
                     provider = new VolumeWaveProvider16(reader) { Volume = volume };
                     this.loop = loop;
                 }
-                catch { reader.Dispose(); throw; }
+                catch
+                {
+                    reader?.Dispose();
+                    loopFile?.Dispose();
+                    throw;
+                }
             }
 
             public int Read(byte[] buffer, int offset, int count)
@@ -164,7 +199,8 @@ namespace Tatehama_Interlocking_Panel
                 {
                     if (disposed) return;
                     disposed = true;
-                    reader.Dispose();
+                    try { reader.Dispose(); }
+                    finally { loopFile?.Dispose(); }
                 }
             }
         }

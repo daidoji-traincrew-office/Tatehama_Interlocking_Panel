@@ -16,7 +16,7 @@ using Tatehama_Interlocking_Panel.Communication;
 namespace Tatehama_Interlocking_Panel.Svg
 {
     /// <summary>SVGの手動検証とサーバー状態の表示・操作を行う画面。</summary>
-    public sealed class SvgTestWindow : Window
+    public sealed partial class SvgTestWindow : Window
     {
         private readonly SvgDrawingView image = new SvgDrawingView { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         private readonly ComboBox layers = new ComboBox { Margin = new Thickness(4) };
@@ -117,6 +117,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             connectionTimer.Tick += (_, _) =>
             {
                 UpdateConnectionLight();
+                PollTrialHold();
                 if (!closing && !closed && IsServerMode) controller?.FlushPendingOperationSounds();
             };
             connectionTimer.Start();
@@ -206,6 +207,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 e.Cancel = true;
                 if (closing) return;
                 closing = true;
+                trialHold.End();
                 connectionTimer.Stop();
                 loadVersion++;
                 loadCancellation?.Cancel();
@@ -294,6 +296,7 @@ namespace Tatehama_Interlocking_Panel.Svg
             if (closing || pressedLayer != null || document == null) return;
             var layer = image.HitTestLayer(e.GetPosition(image));
             if (layer == null) return;
+            if (controller.IsTrialInputBlocked(layer, client.IsTrialEquipment)) return;
             layers.SelectedItem = layer;
             bool right = e.ChangedButton == MouseButton.Right;
             if (!debugMode)
@@ -479,7 +482,11 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>中ボタンを押した位置とスクロール位置を保持してパンを開始する。</summary>
         private void StartPan(object sender, MouseButtonEventArgs e)
         {
-            if (IsFit || e.ChangedButton != MouseButton.Middle || !viewport.CaptureMouse()) return;
+            if (closing || e.ChangedButton != MouseButton.Middle) return;
+            var point = e.GetPosition(viewport);
+            if (!debugMode) trialHold.Begin(point.X, point.Y, trialTime.Elapsed);
+            if (IsFit) { if (!debugMode) { viewport.CaptureMouse(); e.Handled = true; } return; }
+            if (!viewport.CaptureMouse()) { trialHold.End(); return; }
             panStart = e.GetPosition(viewport);
             panOffset = new Point(viewport.HorizontalOffset, viewport.VerticalOffset);
             isPanning = true;
@@ -490,6 +497,9 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>中ボタンドラッグの移動量に合わせて表示範囲を移動する。</summary>
         private void MovePan(object sender, MouseEventArgs e)
         {
+            var point = e.GetPosition(viewport);
+            if (e.MiddleButton == MouseButtonState.Pressed) trialHold.Move(point.X, point.Y, trialTime.Elapsed);
+            else trialHold.End();
             if (!isPanning) return;
             if (e.MiddleButton != MouseButtonState.Pressed)
             {
@@ -505,7 +515,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>中ボタンを離したらパンを終了する。</summary>
         private void FinishPan(object sender, MouseButtonEventArgs e)
         {
-            if (e.ChangedButton != MouseButton.Middle || !isPanning) return;
+            if (e.ChangedButton != MouseButton.Middle || (debugMode && !isPanning)) return;
             EndPan();
             e.Handled = true;
         }
@@ -513,6 +523,7 @@ namespace Tatehama_Interlocking_Panel.Svg
         /// <summary>パン状態とマウスキャプチャを解除する。</summary>
         private void EndPan()
         {
+            trialHold.End();
             isPanning = false;
             viewport.Cursor = null;
             if (viewport.IsMouseCaptured) viewport.ReleaseMouseCapture();
@@ -702,6 +713,7 @@ namespace Tatehama_Interlocking_Panel.Svg
                 {
                     loadCancellation = null;
                     SetLoading(false);
+                    if (!debugMode) (Owner as StationSelectionWindow)?.RefreshPointTrialPanels();
                 }
             }
         }

@@ -195,3 +195,8 @@ dotnet test Tests/Communication.Tests.csproj
 ```powershell
 dotnet run --project Tests/SvgSmoke/SvgSmoke.csproj -- <操作盤.svg> <試験出力フォルダー> --legacy-routes
 ```
+
+
+## ポイント試験
+
+通常盤の中ボタン3秒静止で試験窓を開き、ローカルTSV・対応マスター・駅を選んで開始します。誘導進路は操作せずSkipとして表示します。通常盤の現在の接続先へ操作を送信します。[試験定義・判定・復旧と検証手順](Docs/PointTrials.md)を参照してください。

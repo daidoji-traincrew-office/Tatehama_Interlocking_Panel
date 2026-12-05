@@ -24,6 +24,7 @@ internal static class Program
             try { CheckPlayer(directory); }
             finally { Directory.Delete(directory, true); }
             CheckBundledSounds();
+            CheckBuzzer();
             if (args.Contains("--device")) CheckDeviceAndWindow();
             Console.WriteLine($"PASS: {checks} assertions; device={args.Contains("--device")}");
             return 0;
@@ -92,6 +93,10 @@ internal static class Program
         Check(failures == 1, "duplicate error ignored");
         audio.Play(path, true);
         audio.Play(path, true);
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Check(outputs[^1].Source.Read(bytes, 0, bytes.Length) == bytes.Length, "loop continues without accessing the WAV file");
+        }
         audio.StopAll();
         Check(outputs.All(x => x.Disposed), "stop all");
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) checks++;
@@ -168,13 +173,73 @@ internal static class Program
         }
     }
 
+    /// <summary>630HzのLoopとEnd、断続時の個別消音、停止後の音声解放を検証する。</summary>
+    private static void CheckBuzzer()
+    {
+        string directory = Path.Combine(AppContext.BaseDirectory, "Sound");
+        string loopPath = Path.Combine(directory, "bz_630Hz_loop.wav");
+        string endPath = Path.Combine(directory, "bz_630Hz_end.wav");
+        byte[] ReadPcm(string path)
+        {
+            using var reader = new WaveFileReader(path);
+            var bytes = new byte[reader.Length];
+            reader.ReadExactly(bytes);
+            return bytes;
+        }
+
+        var outputs = new List<FakeOutput>();
+        using var audio = Create(() => { var output = new FakeOutput(); outputs.Add(output); return output; });
+        using var buzzer = new BuzzerPlayer(audio);
+        audio.Play(loopPath, loop: true);
+        buzzer.Start(630);
+        buzzer.Start(630);
+        Check(outputs.Count == 2, "same request keeps a single buzzer loop");
+        byte[] loop = ReadPcm(loopPath);
+        var repeated = new byte[loop.Length + 4096];
+        Check(outputs[1].Source.Read(repeated, 0, repeated.Length) == repeated.Length &&
+            repeated.Take(loop.Length).SequenceEqual(loop) && repeated.Skip(loop.Length).SequenceEqual(loop.Take(4096)),
+            "630Hz loop repeats without a gap");
+
+        buzzer.Stop();
+        buzzer.Stop();
+        Check(outputs.Count == 3 && !outputs[0].Disposed && outputs[1].Disposed && !outputs[2].Disposed,
+            "stop releases the buzzer loop and keeps its single end sound");
+        byte[] end = ReadPcm(endPath);
+        var ended = new byte[end.Length + 4096];
+        Check(outputs[2].Source.Read(ended, 0, ended.Length) == end.Length && ended.Take(end.Length).SequenceEqual(end),
+            "630Hz end uses the bundled sample once");
+        outputs[2].Complete();
+        Drain();
+        Check(outputs[2].Disposed, "end releases after playing");
+
+        buzzer.Start(630, intermittent: true);
+        var buffer = new byte[4096];
+        bool Audible(FakeOutput output) => output.Source.Read(buffer, 0, buffer.Length) == buffer.Length && buffer.Any(b => b != 0);
+        Check(outputs.Count == 4 && Audible(outputs[3]), "intermittent buzzer starts audible");
+        PumpUntil(() => !Audible(outputs[3]));
+        audio.Volume = 0.5;
+        Check(!Audible(outputs[3]) && Audible(outputs[0]), "mute remains on the buzzer only through a volume change");
+        PumpUntil(() => Audible(outputs[3]));
+        Check(outputs.Count == 4, "intermittent buzzer resumes the same loop");
+        PumpUntil(() => !Audible(outputs[3]));
+        buzzer.Stop();
+        Check(outputs.Count == 4 && outputs[3].Disposed, "stopping during silence does not make a new sound");
+        buzzer.Start(630, intermittent: true);
+        outputs[4].Complete(new IOException("device"));
+        Drain();
+        buzzer.Start(630, intermittent: true);
+        Check(outputs.Count == 6 && outputs[4].Disposed && Audible(outputs[5]), "device failure allows a new start with the same settings");
+        buzzer.Dispose();
+        Check(outputs[5].Disposed && !outputs[0].Disposed, "disposing stops the buzzer without stopping other sounds");
+    }
+
     private static int Active(AudioPlayer audio) => ((System.Collections.IDictionary)typeof(AudioPlayer).GetField("players", Hidden).GetValue(audio)).Count;
 
     private static void PumpUntil(Func<bool> condition)
     {
         var timeout = DateTime.UtcNow.AddSeconds(10);
         while (!condition() && DateTime.UtcNow < timeout) { Drain(); Thread.Sleep(10); }
-        Check(condition(), "device completion before timeout");
+        Check(condition(), "audio condition before timeout");
     }
 
     private static void CheckDeviceAndWindow()
@@ -212,6 +277,15 @@ internal static class Program
             native.Play(path);
             native.StopAll();
         }
+        using var buzzer = new BuzzerPlayer(native);
+        buzzer.Start(630);
+        Check(Active(native) == 1, "native buzzer loop started");
+        var loopDeadline = DateTime.UtcNow.AddMilliseconds(2400);
+        while (DateTime.UtcNow < loopDeadline) { Drain(); Thread.Sleep(10); }
+        Check(Active(native) == 1 && errors == 0, "native buzzer continues across two 1-second loop boundaries");
+        buzzer.Stop();
+        Check(Active(native) == 1, "native buzzer end follows the loop");
+        PumpUntil(() => Active(native) == 0);
         Drain();
         Check(Active(native) == 0 && errors == 0, "74 native open/play/stop cycles");
     }
