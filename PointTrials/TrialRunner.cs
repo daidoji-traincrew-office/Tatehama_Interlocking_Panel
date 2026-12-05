@@ -77,6 +77,8 @@ public sealed class TrialRunner
         Func<TrialRow, CancellationToken, Task<TrialVisualDecision>> judge, CancellationToken cancel)
     {
         var initial = panel.Current;
+        var routes = row.Routes.DistinctBy(r => r.Name).ToArray();
+        var followers = routes.Where(route => route.CentralSource != null).ToLookup(route => route.CentralSource!);
         var owned = new List<(TrialRoute Route, long Sequence)>();
         var pressed = new Dictionary<string, (TrialRoute Route, long Sequence)>(StringComparer.Ordinal);
         var armed = new Dictionary<string, long>(StringComparer.Ordinal);
@@ -109,8 +111,7 @@ public sealed class TrialRunner
             if (!initial.Fresh) throw new TrialFailure("定時データの受信を確認できない");
 
             var before = inspect ? await panel.CaptureAsync(cancel) : null;
-            var routes = row.Routes.DistinctBy(r => r.Name).ToArray();
-            foreach (var route in routes)
+            foreach (var route in routes.Where(route => route.CentralSource == null))
             {
                 cancel.ThrowIfCancellationRequested();
                 EnsureConnection();
@@ -134,6 +135,9 @@ public sealed class TrialRunner
                     || LeverState(frame, route) != "1"
                     || route.Destination is string target && (pressed.ContainsKey(target) || ButtonState(frame, target) != "0"))
                     throw new TrialFailure($"{route.Name}：進路・てこ・着点の初期状態を確認できない");
+                foreach (var follower in followers[route.Name])
+                    if (IsSecured(frame, follower.Name) != "0")
+                        throw new TrialFailure($"{follower.Name}：進路の初期状態を確認できない");
 
                 Progress?.Invoke($"行 {row.SourceRow} / {route.Name}：てこ・着点を操作");
                 if (route.Destination == null) Arm(route, frame.Sequence);
@@ -152,11 +156,12 @@ public sealed class TrialRunner
             }
 
             // 操作応答より先に届いた扛上も保持し、最後の着点操作から15秒間待つ。
+            var responseDeadline = clock.Now + ResponseLimit;
             Progress?.Invoke($"行 {row.SourceRow}：進路扛上を待機（15秒）");
-            await WaitForRoutesAsync(routes.Select(route => route.Name).ToArray());
+            await WaitForRoutesAsync(routes.Select(route => route.Name).ToArray(), responseDeadline);
             operated = true;
 
-            judgment = before == null ? new("操作のみ", "操作完了") : await InspectAsync(before);
+            judgment = before == null ? new("操作のみ", "操作完了") : await InspectAsync(before, responseDeadline);
         }
         catch (TrialFailure e) { judgment = new("NG", e.Message); }
         catch (OperationCanceledException)
@@ -176,14 +181,24 @@ public sealed class TrialRunner
             ? judgment
             : judgment with { Outcome = "NG", Reason = judgment.Reason + " / 設備の復旧未確認", Restored = false };
 
-        async Task<RowJudgment> InspectAsync(IReadOnlyDictionary<TrialVisual, string> before)
+        async Task<RowJudgment> InspectAsync(IReadOnlyDictionary<TrialVisual, string> before, TimeSpan deadline)
         {
-            var after = await panel.CaptureAsync(cancel);
-            EnsureConnection();
-            bool lamp = after.Any(p => (p.Key.Part is "OtherLight" or "AcrylicLight")
-                && p.Value != "0" && before.TryGetValue(p.Key, out var old) && old == "0");
-            bool track = after.Any(p => p.Key.Part == "TrackLight"
-                && before.TryGetValue(p.Key, out var old) && old != p.Value);
+            bool lamp = false, track = false;
+            // 扛上・信号現示・軌道表示は別々に届くため、操作後の同じ期限内で変化を保持する。
+            while (clock.Now < deadline)
+            {
+                cancel.ThrowIfCancellationRequested();
+                EnsureConnection();
+                var after = await panel.CaptureAsync(cancel);
+                EnsureConnection();
+                if (clock.Now >= deadline) break;
+                lamp |= after.Any(p => (p.Key.Part is "OtherLight" or "AcrylicLight")
+                    && p.Value != "0" && before.TryGetValue(p.Key, out var old) && old == "0");
+                track |= after.Any(p => p.Key.Part == "TrackLight"
+                    && before.TryGetValue(p.Key, out var old) && old != p.Value);
+                if (lamp && track) break;
+                await clock.DelayAsync(cancel);
+            }
             if (!lamp || !track)
             {
                 string missing = !lamp && !track ? "表示灯の点灯・軌道回路の表示変化"
@@ -204,7 +219,12 @@ public sealed class TrialRunner
 
         void Arm(TrialRoute route, long sequence)
         {
-            lock (gate) armed[route.Name] = sequence;
+            lock (gate)
+            {
+                armed[route.Name] = sequence;
+                // 総括先は送り元の操作で扛上するため、両方の受信を待つ。
+                foreach (var follower in followers[route.Name]) armed[follower.Name] = sequence;
+            }
         }
 
         void EnsureConnection()
@@ -213,9 +233,9 @@ public sealed class TrialRunner
                 if (connectionChanged || !panel.CanOperate) throw new TrialFailure("接続が切り替わったか切断された");
         }
 
-        async Task WaitForRoutesAsync(IReadOnlyList<string> names)
+        async Task WaitForRoutesAsync(IReadOnlyList<string> names, TimeSpan? responseDeadline = null)
         {
-            var deadline = clock.Now + ResponseLimit;
+            var deadline = responseDeadline ?? clock.Now + ResponseLimit;
             while (true)
             {
                 cancel.ThrowIfCancellationRequested();
@@ -293,7 +313,8 @@ public sealed class TrialRunner
                     EnsureConnection();
                     frame = panel.Current;
                     if (frame.Epoch != initial.Epoch) return false;
-                    if (frame.Fresh && frame.Sequence > confirmationSequence && owned.All(operation => IsRestored(operation.Route, frame))) return true;
+                    if (frame.Fresh && frame.Sequence > confirmationSequence && owned.All(operation =>
+                        IsRestored(operation.Route, frame) && followers[operation.Route.Name].All(route => IsSecured(frame, route.Name) == "0"))) return true;
                     if (clock.Now >= restoreDeadline) return false;
                     await clock.DelayAsync(limit.Token);
                 }
