@@ -27,6 +27,8 @@ public sealed record TrialVisual(string Layer, string Part, string View = "");
 public sealed record TrialRoute(string Name, string Lever, int Direction, string? Destination,
     string OriginLayer, string? CancelLayer)
 {
+    /// <summary>てこなし総括でこの進路を設定する、同じ試験行の操作元進路。</summary>
+    public string? CentralSource { get; init; }
     public string OriginView { get; init; } = "";
     public string DestinationView { get; init; } = "";
     public int SourcePosition { get; init; } = -1;

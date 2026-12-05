@@ -73,6 +73,34 @@ public sealed class PointTrialTests
         Assert.Equal(new[] { $"Restore {second.Name}", $"Restore {first.Name}" }, panel.Calls.TakeLast(2));
     }
 
+    /// <summary>てこなし総括先の扛上を待ち、操作元のてこだけを扱う。</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WaitsForCentralTargetWithoutOperatingIt(bool targetSecured)
+    {
+        var target = B with { CentralSource = A.Name, Lever = "", Destination = null, OriginLayer = "" };
+        var panel = new FakePanel(A, target);
+        var clock = new FakeClock();
+        clock.OnDelay = () =>
+        {
+            if (targetSecured && clock.Now == TimeSpan.FromSeconds(2)) panel.Secure(target);
+        };
+        int judgments = 0;
+        var results = await Run(panel, clock, (_, _) =>
+        {
+            Assert.Equal(TimeSpan.FromSeconds(2), clock.Now);
+            judgments++;
+            return Task.FromResult(new TrialVisualDecision(true, ""));
+        }, Row(1, A, target));
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal(targetSecured ? 1 : 0, judgments);
+        Assert.All(results, result => Assert.Equal(targetSecured ? "OK" : "NG", result.Outcome));
+        if (!targetSecured) Assert.All(results, result => Assert.Contains(target.Name, result.Reason));
+        Assert.Equal(new[] { $"Lever {A.Name}", $"Press {A.Destination}", $"Release {A.Destination}", $"Restore {A.Name}" }, panel.Calls);
+    }
+
     [Fact]
     public async Task UnrelatedRouteCannotSatisfyWaitAndFifteenSecondsIsTooLate()
     {
@@ -313,6 +341,8 @@ public sealed class PointTrialTests
             if (restore)
             {
                 values[new("Routes", route.Name, "IsRouteSecured")] = "0";
+                foreach (var follower in routes.Where(r => r.CentralSource == route.Name))
+                    values[new("Routes", follower.Name, "IsRouteSecured")] = "0";
                 lamp = track = false;
             }
             Publish();

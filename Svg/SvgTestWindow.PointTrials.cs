@@ -59,7 +59,8 @@ public sealed partial class SvgTestWindow
         public string Station => owner.TrialPhysicalStation;
 
         /// <summary>表示中の同駅盤から、試験表の進路を操作する設備を探す。</summary>
-        public TrialResolution Resolve(PastedTrialTable table, string station, IReadOnlyDictionary<string, string?>? destinationOverrides = null)
+        public TrialResolution Resolve(PastedTrialTable table, string station, IReadOnlyDictionary<string, string?>? destinationOverrides = null,
+            IReadOnlyList<TrialCentralPair>? centralPairs = null)
         {
             views.Clear();
             var scheduled = owner.client.State.CaptureScheduled();
@@ -75,7 +76,7 @@ public sealed partial class SvgTestWindow
                 destinations.AddRange(c.Destinations.Select(d => d with { View = window.trialViewId }));
             }
             var catalog = new TrialCatalog(origins, destinations) { PhysicalStation = Station };
-            var result = TrialTableResolver.Resolve(table, station, Current, catalog, destinationOverrides);
+            var result = TrialTableResolver.Resolve(table, station, Current, catalog, destinationOverrides, centralPairs);
             destinationLayers.Clear();
             if (result.Source != null)
                 foreach (var route in result.Source.Rows.SelectMany(r => r.Routes).Where(r => r.Destination != null))
@@ -93,7 +94,8 @@ public sealed partial class SvgTestWindow
         public IDisposable? TryBeginTrial(string station, IReadOnlyList<TrialRoute> routes)
         {
             releases.Clear();
-            return session = owner.client.TryBeginTrial(routes.Select(route => route.Lever), routes.Select(route => route.Destination).OfType<string>());
+            var operations = routes.Where(route => route.CentralSource == null).ToArray();
+            return session = owner.client.TryBeginTrial(operations.Select(route => route.Lever), operations.Select(route => route.Destination).OfType<string>());
         }
 
         /// <summary>定時受信の駅扱・集中表示灯から現在の扱いを取得する。</summary>

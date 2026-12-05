@@ -71,7 +71,7 @@ internal static class Program
                 typeof(ReceiveClient).GetField("_connection", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(client, connection);
                 var simulation = server.Services.GetRequiredService<TrialSimulation>();
                 var fixture = server.Services.GetRequiredService<FixtureState>();
-                heartbeat.Tick += (_, _) => { client.State.AcceptData(fixture.Data); client.State.AcceptSignals(simulation.Snapshot.Signals); };
+                heartbeat.Tick += (_, _) => { client.State.AcceptData(fixture.Data); client.State.AcceptSignals(fixture.Signals); };
                 heartbeat.Start();
                 await Until(() => Field(panel, "document") != null && client.State.HasCurrentScheduledData);
                 var controller = (SvgPanelController)Field(panel, "controller")!;
@@ -175,6 +175,18 @@ internal static class Program
                     Reset();
                 }
 
+                // 扛上だけ先に受信し、点灯が消えた後に軌道表示が届いても観測した変化を保持する。
+                fixture.DelayDisplay = true;
+                trial = await Open("TH999\t10\tTH999_1R\t\t");
+                await Execute(trial, visualNg: false, expectedDecisions: 1, expectedCommands: 4, expectedOutcomes: new[] { "OK" }, atJudgment: () =>
+                {
+                    Check(fixture.DisplayElapsed >= TimeSpan.FromMilliseconds(1100), "visual judgment waits for delayed track display");
+                    Check(!fixture.Data.GetProperty("Lamps").GetProperty("TH999_DEMO1").GetBoolean(), "earlier lamp change is retained after it turns off");
+                    return Task.CompletedTask;
+                });
+                fixture.DelayDisplay = false;
+                Reset();
+
                 fixture.HasCentralControl = false;
                 client.State.AcceptData(fixture.Data);
                 trial = await Open("TH999\t9\tTH999_1R\t\t");
@@ -212,7 +224,7 @@ internal static class Program
                 void Reset()
                 {
                     simulation.ResetPoints();
-                    client.State.AcceptData(fixture.Data); client.State.AcceptSignals(simulation.Snapshot.Signals);
+                    client.State.AcceptData(fixture.Data); client.State.AcceptSignals(fixture.Signals);
                 }
             }
             catch (Exception e) { Console.Error.WriteLine(e); }
@@ -277,7 +289,7 @@ internal static class Program
             CommandCount++;
             if (!fixture.Apply(operation) && !await simulation.SendAsync(operation, CancellationToken.None)) throw new HubException("Unknown fixture equipment");
             await Clients.Caller.SendAsync("ReceiveData", fixture.Data);
-            await Clients.Caller.SendAsync("ReceiveSignalData", simulation.Snapshot.Signals);
+            await Clients.Caller.SendAsync("ReceiveSignalData", fixture.Signals);
             return operation.Payload;
         }
     }
@@ -288,6 +300,16 @@ internal static class Program
         public bool StationControl { get; set; } = true;
         /// <summary>集中の鍵てこと表示灯を配信するか設定する。</summary>
         public bool HasCentralControl { get; set; } = true;
+        /// <summary>進路確保と表示変化を別々の定時受信で再現する。</summary>
+        public bool DelayDisplay { get; set; }
+        private DateTime displayStarted;
+        /// <summary>最後の着点操作から経過した時間を取得する。</summary>
+        public TimeSpan DisplayElapsed => DateTime.UtcNow - displayStarted;
+        /// <summary>遅延中の点灯を短時間だけ配信し、変化の累積確認を検証する。</summary>
+        private bool ShowDelayedLamp => DisplayElapsed >= TimeSpan.FromMilliseconds(350) && DisplayElapsed < TimeSpan.FromMilliseconds(850);
+        /// <summary>通常の信号現示を、表示遅延の設定に従って返す。</summary>
+        public JsonElement Signals => !DelayDisplay || ShowDelayedLamp ? simulation.Snapshot.Signals
+            : JsonSerializer.SerializeToElement(simulation.Snapshot.Signals.EnumerateArray().Select(s => new { Name = s.GetProperty("Name").GetString(), Phase = 1 }));
         private int unrelatedLever = 1;
         private int unrelatedButton;
         /// <summary>既存の進路データへ鍵てこと表示灯を追加する。</summary>
@@ -296,6 +318,13 @@ internal static class Program
             get
             {
                 var data = JsonNode.Parse(simulation.Snapshot.Data.GetRawText())!.AsObject();
+                if (DelayDisplay)
+                {
+                    if (!ShowDelayedLamp)
+                        foreach (string name in data["Lamps"]!.AsObject().Select(p => p.Key).ToArray()) data["Lamps"]![name] = false;
+                    if (DisplayElapsed < TimeSpan.FromMilliseconds(1100))
+                        foreach (var track in data["TrackCircuits"]!.AsArray()) { track!["Lock"] = false; track["On"] = false; }
+                }
                 data["PhysicalKeyLevers"] = new JsonArray();
                 data["PhysicalLevers"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_90", State = unrelatedLever }));
                 data["PhysicalButtons"]!.AsArray().Add(JsonSerializer.SerializeToNode(new { Name = "TH999_90P", IsRaised = unrelatedButton }));
@@ -311,6 +340,8 @@ internal static class Program
         /// <summary>試験外設備と扱切替のみを更新する。</summary>
         public bool Apply(PanelOperation operation)
         {
+            if (DelayDisplay && operation.Collection == "PhysicalButtons" && operation.Payload.GetProperty("IsRaised").GetInt32() == 1)
+                displayStarted = DateTime.UtcNow;
             if (operation.Collection == "PhysicalKeyLevers" && operation.Name == "TH999_81")
             {
                 Check(operation.Payload.GetProperty("IsKeyInserted").GetBoolean(), "central key remains inserted");
