@@ -171,10 +171,12 @@ public sealed class PointTrialWindow : Window
         var source = resolved.Source;
         start.IsEnabled = source?.Rows.Count > 0;
         int runnableRoutes = source?.Rows.Where(r => r.Skipped.Count == 0).Sum(r => r.Routes.Count) ?? 0;
-        start.Content = runnableRoutes > 0 ? "試験を開始" : "結果を表示";
+        bool canPrepare = client is { IsConnected: true, ServerUri: not null } && !panel.Current.Fresh;
+        start.Content = runnableRoutes > 0 || canPrepare ? "試験を開始" : "結果を表示";
         if (!preserveStatus)
             progress.Text = $"選択駅 {selected}：{table.Rows.Count(r => r.Station == selected)}行。" +
-                (source == null ? "設備対応を確定できないため開始できません。" : $"実行対象 {runnableRoutes}進路。");
+                (source == null ? "設備対応を確定できないため開始できません。" :
+                    canPrepare ? "開始時に定時処理の状態を確認します。" : $"実行対象 {runnableRoutes}進路。");
         return start.IsEnabled;
     }
 
@@ -286,9 +288,24 @@ public sealed class PointTrialWindow : Window
             bool commander = await CheckCommanderAsync(server, token);
             CheckServerConnection();
             if (!commander) return;
+            var before = client.State.CaptureScheduled().Snapshot;
             progress.Text = "サーバーを試験用に設定しています。";
             serverSettings = serverControl!.CreateSettings();
-            await serverSettings.ApplyAsync(token);
+            if (await serverSettings.ApplyAsync(token))
+            {
+                progress.Text = "定時処理をPrivateに設定しました。設備・信号データを待っています。";
+                var started = Stopwatch.GetTimestamp();
+                while (true)
+                {
+                    token.ThrowIfCancellationRequested();
+                    CheckServerConnection();
+                    var frame = client.State.CaptureScheduled();
+                    if (frame.Fresh && frame.Snapshot.DataCount > before.DataCount && frame.Snapshot.SignalCount > before.SignalCount) break;
+                    if (Stopwatch.GetElapsedTime(started) >= TimeSpan.FromSeconds(15))
+                        throw new InvalidOperationException("定時処理を開始しましたが、設備・信号データを受信できませんでした。");
+                    await Task.Delay(100, token);
+                }
+            }
             CheckServerConnection();
         }
         catch (Exception exception) when (exception is not InvalidOperationException && !token.IsCancellationRequested)
