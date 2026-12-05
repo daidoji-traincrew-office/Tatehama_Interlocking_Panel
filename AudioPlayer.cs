@@ -14,7 +14,8 @@ namespace Tatehama_Interlocking_Panel
         private double volume = 1;
         private bool disposed;
 
-        public AudioPlayer() : this(() => new WaveOutEvent { DesiredLatency = 100 }) { }
+        /// <summary>WinMMを使用する音声再生器を作成する。</summary>
+        public AudioPlayer() { }
 
         // 音声機器に依存せず、実際のWAV読み取りと再生枠の寿命を検証するための差し替え口。
         internal AudioPlayer(Func<IWavePlayer> createOutput) => this.createOutput = createOutput;
@@ -52,7 +53,12 @@ namespace Tatehama_Interlocking_Panel
             Guid id = Guid.NewGuid();
             try
             {
-                output = createOutput();
+                // ループ中に再生スレッドが一時的に遅れても、キューに残った音を再生できるようにする。
+                output = createOutput?.Invoke() ?? new WaveOutEvent
+                {
+                    DesiredLatency = loop ? 240 : 100,
+                    NumberOfBuffers = loop ? 6 : 2
+                };
                 players.Add(id, new Playback(output, source));
                 output.PlaybackStopped += (_, args) =>
                 {
@@ -143,6 +149,7 @@ namespace Tatehama_Interlocking_Panel
         private sealed class PcmSource : IWaveProvider, IDisposable
         {
             private readonly object gate = new object();
+            private readonly MemoryStream loopFile;
             private readonly WaveFileReader reader;
             private readonly VolumeWaveProvider16 provider;
             private readonly bool loop;
@@ -150,15 +157,22 @@ namespace Tatehama_Interlocking_Panel
             public WaveFormat WaveFormat => reader.WaveFormat;
             public float Volume { set { lock (gate) provider.Volume = value; } }
 
+            /// <summary>ループ音は再生前に読み込み、再生中のファイルアクセスをなくす。</summary>
             public PcmSource(string path, bool loop, float volume)
             {
-                reader = new WaveFileReader(path);
                 try
                 {
+                    loopFile = loop ? new MemoryStream(File.ReadAllBytes(path), writable: false) : null;
+                    reader = loop ? new WaveFileReader(loopFile) : new WaveFileReader(path);
                     provider = new VolumeWaveProvider16(reader) { Volume = volume };
                     this.loop = loop;
                 }
-                catch { reader.Dispose(); throw; }
+                catch
+                {
+                    reader?.Dispose();
+                    loopFile?.Dispose();
+                    throw;
+                }
             }
 
             public int Read(byte[] buffer, int offset, int count)
@@ -185,7 +199,8 @@ namespace Tatehama_Interlocking_Panel
                 {
                     if (disposed) return;
                     disposed = true;
-                    reader.Dispose();
+                    try { reader.Dispose(); }
+                    finally { loopFile?.Dispose(); }
                 }
             }
         }

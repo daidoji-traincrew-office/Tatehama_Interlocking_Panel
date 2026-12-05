@@ -93,6 +93,10 @@ internal static class Program
         Check(failures == 1, "duplicate error ignored");
         audio.Play(path, true);
         audio.Play(path, true);
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Check(outputs[^1].Source.Read(bytes, 0, bytes.Length) == bytes.Length, "loop continues without accessing the WAV file");
+        }
         audio.StopAll();
         Check(outputs.All(x => x.Disposed), "stop all");
         using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) checks++;
@@ -276,6 +280,9 @@ internal static class Program
         using var buzzer = new BuzzerPlayer(native);
         buzzer.Start(630);
         Check(Active(native) == 1, "native buzzer loop started");
+        var loopDeadline = DateTime.UtcNow.AddMilliseconds(2400);
+        while (DateTime.UtcNow < loopDeadline) { Drain(); Thread.Sleep(10); }
+        Check(Active(native) == 1 && errors == 0, "native buzzer continues across two 1-second loop boundaries");
         buzzer.Stop();
         Check(Active(native) == 1, "native buzzer end follows the loop");
         PumpUntil(() => Active(native) == 0);
